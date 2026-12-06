@@ -1088,7 +1088,18 @@ class NotificationForwarderService : NotificationListenerService() {
             val delivered = try {
                 forwardLocked("❗ " + message, 1, priority = true)
             } catch (e: kotlinx.coroutines.CancellationException) {
-                true
+                // Batal BUKAN bukti terkirim (issue #2196,
+                // doktrin #1369): cap dedup + penanda
+                // diteruskan hanya bila penyelamatan ke
+                // antrean berhasil — dulu CE dipetakan
+                // delivered=true tanpa syarat.
+                try {
+                    val rescued = queue().addMessage("❗ " + message, true)
+                    if (rescued) MessageScheduler.scheduleMessageSend(this)
+                    rescued
+                } catch (_: Exception) {
+                    false
+                }
             } catch (_: Exception) {
                 false
             }

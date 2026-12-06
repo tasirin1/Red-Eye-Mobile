@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pembatalan pada pengiriman notifikasi prioritas tidak lagi dianggap terkirim: notifikasi hanya dicap terkirim bila penyelamatannya ke antrean benar-benar berhasil.
+
 - Cache konfigurasi penerus notifikasi kini dibangun utuh dulu baru diterbitkan sekaligus: satu notifikasi tidak lagi dinilai berdasar campuran konfigurasi lama-baru yang tak pernah utuh.
 
 - Penanda percobaan sambung-ulang akses notifikasi kini atomik: lepas-sambung beruntun bersamaan tidak lagi bisa mengantre notifikasi terputus dua kali atau menggeser irama sambung-ulang.
