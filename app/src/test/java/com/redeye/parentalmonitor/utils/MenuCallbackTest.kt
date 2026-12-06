@@ -27,13 +27,51 @@ class MenuCallbackTest {
 
     @Test
     fun perintahLangsung() {
-        assertEquals(MenuCallback.Run("status"), MenuCallback.parse("x:status"))
-        assertEquals(MenuCallback.Run("patrol on"), MenuCallback.parse("x:patrol on"))
-        assertEquals(MenuCallback.Run("patrol ON"), MenuCallback.parse("x:/PATROL ON"))
-        assertEquals(MenuCallback.Run("camera Depan"), MenuCallback.parse("x:CAMERA Depan"))
-        assertEquals(MenuCallback.Run("sms 0812 Halo"), MenuCallback.parse("x:sms 0812 Halo"))
+        // #2230 (dipulihkan #2242): jalur "x:" hanya
+        // meneruskan perintah yang benar-benar diterbitkan
+        // tombol menu (X_COMMANDS). Kepala di luar daftar
+        // — walau perintah ketiknya sah — ditolak parser:
+        // "status" hanya hidup lewat tombol lama telanjang,
+        // "patrol"/"camera"/"sms" hanya lewat ketik/AskInput.
+        assertEquals(MenuCallback.Run("brief"), MenuCallback.parse("x:brief"))
+        assertEquals(MenuCallback.Run("track"), MenuCallback.parse("x:track"))
+        assertEquals(MenuCallback.Run("contacts 1"), MenuCallback.parse("x:contacts 1"))
+        assertEquals(MenuCallback.Run("cleanup media 30"), MenuCallback.parse("x:cleanup media 30"))
+        assertEquals(MenuCallback.Run("uptime"), MenuCallback.parse("x:/UPTIME"))
+        assertNull(MenuCallback.parse("x:status"))
+        assertNull(MenuCallback.parse("x:patrol on"))
+        assertNull(MenuCallback.parse("x:/PATROL ON"))
+        assertNull(MenuCallback.parse("x:CAMERA Depan"))
+        assertNull(MenuCallback.parse("x:sms 0812 Halo"))
+        // Skenario issue: callback liar x:/stop dari klien
+        // termodifikasi — "stop" hanya hidup lewat tombol
+        // lama telanjang, bukan lewat x:.
+        assertNull(MenuCallback.parse("x:stop"))
+        assertNull(MenuCallback.parse("x:/stop"))
         assertNull(MenuCallback.parse("x:"))
         assertNull(MenuCallback.parse("x:   "))
+    }
+
+    @Test
+    fun daftarPutihXHanyaBerisiPerintahMenuYangHidup() {
+        // #2230 (jalan lolosnya #903): tiap kepala X_COMMANDS
+        // wajib terurai ke Run yang sama DAN kepalanya perintah
+        // kanonis yang dikenal — tombol yang menerbitkan kepala
+        // di luar daftar ini mati diam-diam, dan kepala yang
+        // tidak dikenal membuka suntik perintah.
+        // Daftar ini sama persis dengan 25 kepala "x:" yang
+        // diterbitkan tombol menu di MonitoringService.
+        assertEquals(
+            setOf("alertness", "apps", "audit", "brief", "checkdead", "cleanup", "clearqueue", "contacts", "driving", "emergency", "flush", "lastnotify", "lock", "logout", "lost", "perms", "recover", "restart", "restore", "shotperm", "smsconfirm", "storage", "track", "uptime", "version"),
+            MenuCallback.X_COMMANDS
+        )
+        for (kepala in MenuCallback.X_COMMANDS) {
+            assertEquals("X_COMMANDS[$kepala]", MenuCallback.Run(kepala), MenuCallback.parse("x:$kepala"))
+            assertTrue(
+                "X_COMMANDS[$kepala] -> /$kepala tak dikenal",
+                CommandSuggest.isKnown("/$kepala")
+            )
+        }
     }
 
     @Test

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Jalur tombol menu x: kini hanya meneruskan lagi perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini (regresi #2230, dipulihkan).
+
 - Penilaian mode aman kini menjepit lagi cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun (regresi #2227, dipulihkan).
 
 - Penopengan OTP kini menutup lagi token campuran sampai 64 aksara dan kode huruf-saja khas verifikasi (6–8 aksara): keduanya tidak lagi diteruskan utuh ke Telegram walau penopengan aktif (regresi #2229, dipulihkan). Kode 3 digit berdiri sendiri ("Kode: 123") dan grup digit yang terbelah baris-baru ("123\n456") kini ikut tertopeng. Batas yang tersisa: kode huruf-saja di luar 6–8 aksara dan token campuran 65+ aksara belum tertopeng (tak bisa dibedakan dari kata biasa lewat pola saja).
