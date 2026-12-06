@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `README.md` kini menyebut pengecualian kunci `/logout` dengan benar: `/start` dan `/help` tetap dijawab sebatas info dan petunjuk login (tanpa data), bukan "semua perintah" terkunci.
+
 - Kegagalan menghapus pesan `/login` kini diperingatkan ke pemilik, menyamai jalur restore: dulu hasil penghapusan dibuang sehingga PIN bisa tertinggal di riwayat chat tanpa pemberitahuan apa pun bila panggilan hapus gagal.
 
 - Masking kode kini juga terpicu oleh pola kode (grup digit), bukan hanya kata kunci OTP: SMS/notifikasi bank berisi kode tanpa kata kunci (mis. "Transfer berhasil, ref 123456") tidak lagi terkirim utuh ke Telegram. Konsekuensi yang diterima: angka mirip kode di pesan biasa ikut tertopeng.
