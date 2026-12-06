@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Bila keadaan jaringan sesaat tak terbaca (mis. saat berpindah Wi-Fi ke seluler), jaringan kini dianggap terukur: media ditahan dulu daripada langsung terunggah menghabiskan kuota seluler.
+
 - Penanda probe perubahan basis data kini ditulis hanya sesudah kueri probe benar-benar selesai: satu kegagalan penyedia pada siklus probe tidak lagi menelan deteksi pemulihan basis selama 15 menit.
 
 - Pesan petunjuk Tap /help kini hanya masuk antrean bila pesan utama atau potongan terakhirnya benar-benar terantre — tidak ada lagi petunjuk yatim yang terkirim sendiri tanpa konteks saat pesan utamanya gugur.

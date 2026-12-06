@@ -10258,9 +10258,16 @@ class MonitoringService : Service() {
 
     private fun isMeteredNetwork(): Boolean {
         return try {
-            val cm = connectivityManager ?: return false
-            val active = cm.activeNetwork ?: return false
-            val caps = cm.getNetworkCapabilities(active) ?: return false
+            // Keadaan tak terbaca dianggap TERUKUR (issue
+            // #2172): jawaban "tak terukur" pada kegagalan
+            // baca membuat Hemat Kuota gagal-buka — media
+            // langsung terunggah lewat seluler tepat pada
+            // momen serah-terima jaringan ketika kapabilitas
+            // sesaat null. Menahan media sampai keadaan
+            // terbaca searah tujuan fitur hemat kuota.
+            val cm = connectivityManager ?: return true
+            val active = cm.activeNetwork ?: return true
+            val caps = cm.getNetworkCapabilities(active) ?: return true
             if (caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_NOT_METERED)) return false
             // VPN selalu-aktif (issue #1565): jaringan
             // aktif adalah VPN yang kapabilitas tak-
@@ -10281,7 +10288,7 @@ class MonitoringService : Service() {
                     caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) return false
             true
         } catch (_: Exception) {
-            false
+            true
         }
     }
 
