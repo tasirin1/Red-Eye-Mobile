@@ -4072,16 +4072,22 @@ class MonitoringService : Service() {
         val chatId = try { preferencesManager.chatId } catch (_: Exception) { "" }
         val originChat = try { query.message?.chat?.id?.toString().orEmpty() } catch (_: Exception) { "" }
         val ownerOk = isOwner(sender)
+        // Tiga jawaban penolakan ini dibungkus try seperti
+        // semua situs answerCallback lain (issue #2157):
+        // panggilan jaringan yang melempar tak boleh lolos
+        // ke dispatchTracked — update ditandai tak terkirim
+        // dan Telegram mengirim ulang callback yang sudah
+        // ditolak otorisasi, berulang.
         if (cachedAccessPinActive && cachedOwnerId == 0L && !ownerOk) {
-            answerCallback(query.id)
+            try { answerCallback(query.id) } catch (_: Exception) { }
             return
         }
         if (sender != chatId && originChat != chatId && !ownerOk) {
-            answerCallback(query.id)
+            try { answerCallback(query.id) } catch (_: Exception) { }
             return
         }
         if ((chatId.startsWith("-") || originChat.startsWith("-")) && !ownerOk && cachedOwnerId != 0L) {
-            answerCallback(query.id)
+            try { answerCallback(query.id) } catch (_: Exception) { }
             return
         }
         if (NetworkUtils.isAuthBlocked(preferencesManager)) {
