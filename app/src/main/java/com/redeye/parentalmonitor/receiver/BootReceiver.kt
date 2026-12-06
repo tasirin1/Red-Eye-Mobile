@@ -357,6 +357,16 @@ class BootReceiver : BroadcastReceiver() {
             return
         }
         if (!preferencesManager.isConfigured()) {
+            // Alarm Liveness yang baru dipasang di atas
+            // ikut dibatalkan (issue #2210): konsisten
+            // dengan cabang mati-sengaja di berkas ini dan
+            // BootRestartWorker (#1563) — perangkat yang
+            // belum selesai Setup tak perlu alarm
+            // penjaga yang tak berguna.
+            try {
+                com.redeye.parentalmonitor.utils.Liveness.cancel(context)
+            } catch (_: Exception) {
+            }
             markHandled(context, 0L, full = false)
             MessageScheduler.scheduleBootRestart(context)
             return
