@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Nomor pantauan kini dibatasi 7–20 digit seperti pencarian riwayat: nomor yang mustahil cocok dengan nomor nyata tidak lagi diterima dan diumumkan aktif sambil diam selamanya.
+
 - Kegagalan memindai daftar aplikasi tidak lagi menyamar sebagai Tak ditemukan: pindaian hanya dicoba sekali per perintah dan pemilik diberi tahu pindainya yang gagal, bukan disuruh menebak nama aplikasi.
 
 - Pindaian penuh daftar aplikasi kini diserialkan dalam satu kunci dan cache dinilai ulang di dalamnya: beberapa perintah /apps bersamaan tidak lagi masing-masing membayar pindai penuh seluruh aplikasi terpasang.

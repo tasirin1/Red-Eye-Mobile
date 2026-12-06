@@ -7034,9 +7034,14 @@ class MonitoringService : Service() {
             preferencesManager.watchNumbers = ""
             sendToTelegram("📵 Watch nomor dimatikan.")
         } else {
-            val nums = sub.split(",", " ", ";").map { it.filter { c -> c.isDigit() } }.filter { it.length >= 7 }.distinct().take(10)
+            // Batas atas panjang (issue #2163, sejajar
+            // /history 7-20 digit): nomor puluhan digit dulu
+            // diterima dan diumumkan aktif padahal tak akan
+            // pernah cocok dengan nomor nyata — pantauan
+            // diam selamanya tanpa penjelasan.
+            val nums = sub.split(",", " ", ";").map { it.filter { c -> c.isDigit() } }.filter { it.length in 7..20 }.distinct().take(10)
             if (nums.isEmpty()) {
-                sendToTelegram("Cara pakai: /watchnumber &lt;nomor1,nomor2&gt; (min 7 digit, maks 10) atau /watchnumber off")
+                sendToTelegram("Cara pakai: /watchnumber &lt;nomor1,nomor2&gt; (7-20 digit, maks 10 nomor) atau /watchnumber off")
             } else {
                 preferencesManager.watchNumbers = nums.joinToString(",")
                 sendToTelegram("📵 Watch nomor aktif: " + nums.joinToString(", "))
