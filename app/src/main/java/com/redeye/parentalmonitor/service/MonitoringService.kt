@@ -16686,8 +16686,21 @@ class MonitoringService : Service() {
                     attempted.add(file.absolutePath)
                     // Tandai aktif selama unggahan (issue #1410).
                     markMediaActive(file)
+                    // Tombol ulang ikut pada hasil flush
+                    // (issue #2236): foto tertahan yang
+                    // terkirim lewat flush dulu tiba TANPA
+                    // tombol Jepret/Tangkap ulang. Jenis
+                    // tombol dari nama berkas; lensa kamera
+                    // tak tercatat di nama, jadi kamera
+                    // memakai lensa bawaan aplikasi (depan,
+                    // sama seperti /photo dan patroli).
+                    val tombolFlush = when {
+                        file.name.startsWith("screenshot_") -> "reshot"
+                        file.name.startsWith("camera_") -> "refoto:f"
+                        else -> null
+                    }
                     val photoResult = try {
-                        kotlinx.coroutines.withTimeoutOrNull(remainMs) { sendPhotoFile(file, bacaTujuanMedia(file), kecilDulu = true) }
+                        kotlinx.coroutines.withTimeoutOrNull(remainMs) { sendPhotoFile(file, bacaTujuanMedia(file), kecilDulu = true, tombolJepret = tombolFlush) }
                     } finally {
                         clearMediaActive(file)
                     }

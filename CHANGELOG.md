@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Foto tertahan yang terkirim lewat flush kini membawa tombol Jepret ulang/Tangkap ulang seperti kiriman langsung: fitur konsisten dan pemilik bisa menjepret ulang langsung dari pesan hasil flush.
+
 - Bila Telegram menolak edit foto secara definitif, label pengiriman ulang pada foto penggantinya kini dibersihkan: pemilik tidak lagi salah mengira ada salinan duplikat yang sampai.
 
 - Cap jeda penanda hidup kini ditulis hanya sesudah penandanya benar-benar tersimpan: satu kegagalan tulis sesaat tidak lagi menekan coba-ulang selama 60 detik.
