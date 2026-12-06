@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Empat penyalur tulis terpisah untuk SMS tertunda yang tak pernah dipakai kini dihapus: penulisan SMS tertunda hanya bisa lewat jalur atomik satu-satunya, jadi pasangan nomor-baru/isi-lama tak mungkin terpersist setengah-setengah.
+
 - Potret anggaran gagal /login kini ditulis di bawah kunci yang sama dengan jalur kunci per-pengirim, jadi potret lama tidak bisa menimpa keadaan yang lebih baru.
 
 - Jeda menunggu kestabilan penyimpanan terenkripsi kini tidak lagi menahan kunci upgrade: penyimpanan kredensial dan pembukaan ulang penyimpanan tidak ikut membeku selama jeda itu.

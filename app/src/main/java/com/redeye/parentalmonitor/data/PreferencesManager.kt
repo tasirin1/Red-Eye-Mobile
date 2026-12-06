@@ -1820,25 +1820,27 @@ class PreferencesManager(context: Context) {
         }
     }
 
-    var pendingSmsNumber: String
+    // Baca-saja (issue #2183): setter per-medan dulu ada
+    // tanpa satu pun penulis — penulisan SMS tertunda
+    // WAJIB lewat writeSmsPendingSync yang atomik
+    // (#1744); setter lepas membiarkan pasangan
+    // nomor-baru/isi-lama terpersist bila proses mati di
+    // tengah urutan.
+    val pendingSmsNumber: String
         get() = prefString(KEY_PENDING_SMS_NUMBER, "")
-        set(value) = sharedPreferences.edit().putString(KEY_PENDING_SMS_NUMBER, value).apply()
 
-    var pendingSmsText: String
+    val pendingSmsText: String
         get() = prefString(KEY_PENDING_SMS_TEXT, "")
-        set(value) = sharedPreferences.edit().putString(KEY_PENDING_SMS_TEXT, value).apply()
 
-    var pendingSmsAt: Long
+    val pendingSmsAt: Long
         get() = prefLong(KEY_PENDING_SMS_AT, 0L)
-        set(value) = sharedPreferences.edit().putLong(KEY_PENDING_SMS_AT, value).apply()
 
     var lastSmsSendAt: Long
         get() = prefLong(KEY_LAST_SMS_SEND_AT, 0L)
         set(value) = sharedPreferences.edit().putLong(KEY_LAST_SMS_SEND_AT, value).apply()
 
-    var pendingSmsOwner: String
+    val pendingSmsOwner: String
         get() = prefString(KEY_PENDING_SMS_OWNER, "")
-        set(value) = sharedPreferences.edit().putString(KEY_PENDING_SMS_OWNER, value).apply()
 
     val ownerUserId: Long
         get() = prefLong(KEY_OWNER_ID, 0L)
