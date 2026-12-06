@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penghentian dan pelepasan perekam video kini terserialkan dalam satu kunci: timeout yang menyala di benang utama tidak lagi bisa melepaskan perekam di tengah penghentian terjadwal di benang latar.
+
 - Fitur penyambungan sesi aplikasi sesudah jendela selintas (lembar berbagi, panel sistem) hidup lagi: simpanan sesi asal tidak lagi terhapus oleh peristiwa yang memasangnya sendiri, jadi statistik waktu layar tidak terpecah dan hitungan dibuka tidak menggembung semu.
 
 - Impor cadangan dengan PIN salah tidak lagi membakar waktu dua kali lipat: kandidat kunci turunan yang hasilnya identik kini dilewati, sementara kandidat yang benar-benar berbeda (PIN non-ASCII, format warisan) tetap dicoba demi kompatibilitas.

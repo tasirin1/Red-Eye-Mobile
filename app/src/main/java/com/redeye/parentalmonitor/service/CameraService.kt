@@ -545,6 +545,12 @@ class CameraService(private val context: Context) {
             mySeq = sessionSeq.get()
         }
         val done = java.util.concurrent.atomic.AtomicBoolean(false)
+        // Kunci perekam video (issue #2157): stop terjadwal
+        // berjalan di benang latar, timeout bisa menyala di
+        // benang utama — stop()/release() perekam yang sama
+        // wajib terserialkan agar perekam tak ter-release di
+        // tengah stop() benang lain.
+        val recorderLock = Any()
         var timeoutRunnable: Runnable? = null
         var stopRunnable: Runnable? = null
         var recorder: android.media.MediaRecorder? = null
@@ -553,13 +559,17 @@ class CameraService(private val context: Context) {
         var pendingOut: java.io.File? = null
 
         fun releaseRecorder() {
-            try { recorder?.release() } catch (_: Exception) { }
-            recorder = null
+            synchronized(recorderLock) {
+                try { recorder?.release() } catch (_: Exception) { }
+                recorder = null
+            }
         }
 
         fun releaseSurface() {
-            try { videoSurface?.release() } catch (_: Exception) { }
-            videoSurface = null
+            synchronized(recorderLock) {
+                try { videoSurface?.release() } catch (_: Exception) { }
+                videoSurface = null
+            }
         }
 
         fun finishWithError(e: Exception) {
@@ -569,7 +579,9 @@ class CameraService(private val context: Context) {
                     removeEverywhere(stopRunnable)
                     try {
                         if (recording.get()) {
-                            try { recorder?.stop() } catch (_: Exception) { }
+                            synchronized(recorderLock) {
+                                try { recorder?.stop() } catch (_: Exception) { }
+                            }
                         }
                     } catch (_: Exception) {
                     }
@@ -799,7 +811,9 @@ class CameraService(private val context: Context) {
                                         if (done.get() || sessionSeq.get() != mySeq) return@Runnable
                                         try {
                                             var stopOk = true
-                                            try { rec.stop() } catch (_: Exception) { stopOk = false }
+                                            synchronized(recorderLock) {
+                                                try { rec.stop() } catch (_: Exception) { stopOk = false }
+                                            }
                                             recording.set(false)
                                             val ownsDevice = synchronized(captureLock) {
                                                 if (activeRecorder === rec) {
