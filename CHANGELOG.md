@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cap jeda penanda hidup kini ditulis hanya sesudah penandanya benar-benar tersimpan: satu kegagalan tulis sesaat tidak lagi menekan coba-ulang selama 60 detik.
+
 - Penggusuran daftar foto tertahan kini berhenti bila semua entri lama adalah raw: entri raw tidak lagi terbuang diam-diam melanggar invarian berkasnya sendiri.
 
 - Sisa salinan migrasi media yang yatim karena proses mati di tengah penyalinan kini disapu pada migrasi berikutnya: tidak ada lagi sampah berkas permanen yang tak ditengok siapa pun.

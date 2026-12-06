@@ -211,8 +211,12 @@ object Liveness {
                 val last = lastWriteAt.get()
                 if (last != 0L && nowElapsed - last < ALIVE_WRITE_MIN_GAP_MS) return
             }
-            lastWriteAt.set(nowElapsed)
+            // Cap throttle ditulis SESUDAH tulis berhasil
+            // (issue #2234): dulu dicap sebelum menulis —
+            // satu kegagalan IO menekan semua coba-ulang
+            // 60 detik dan menggeser taksiran lama mati.
             manager.setLastAliveMarker(System.currentTimeMillis(), nowElapsed)
+            lastWriteAt.set(nowElapsed)
         } catch (_: Exception) {
         }
     }
