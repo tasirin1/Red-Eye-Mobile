@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Urutan pembatalan pengiriman pesan dibalik: pekerjaan dibatalkan dulu, penghitung dinolkan terakhir — penjadwalan yang menyela di tengah pembatalan tidak lagi kehilangan slot kirimnya sampai batas waktu pemulihan diri.
+
 - Penjadwalan ulang pengiriman pesan kini melepas tepat reservasi run tertunda yang digantikannya, bukan menolkan hitungan secara buta — reservasi penjadwalan lain yang bersamaan tidak lagi hilang dari hitungan batas kiriman menggantung.
 
 - Pembukaan ulang antrean sesudah reset penyimpanan kini menaikkan versi persist di dalam kunci yang sama dengan penulisan snapshot, seperti jalur bersihkan antrean — snapshot era lama yang sedang tertulis tidak lagi bisa membangkitkan antrean lama sesudah reset.

@@ -215,16 +215,23 @@ object MessageScheduler {
             lastDeliberateCancelElapsed.set(android.os.SystemClock.elapsedRealtime())
         } catch (_: Exception) {
         }
+        // Batalkan pekerjaan DULU, nolkan penghitung
+        // terakhir (issue #2154): urutan lama menyisakan
+        // jendela di mana penjadwalan yang menyela ikut
+        // terbatalkan oleh cancelUniqueWork ini tetapi
+        // increment penghitungnya tak pernah dilepas (run
+        // tak pernah berjalan) — slot bocor sampai
+        // self-heal 10 menit.
+        try {
+            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(UNIQUE_WORK)
+        } catch (_: Exception) {
+        }
         try {
             outstandingSends.set(0)
         } catch (_: Exception) {
         }
         try {
             nextSendAtElapsed.set(0L)
-        } catch (_: Exception) {
-        }
-        try {
-            WorkManager.getInstance(context.applicationContext).cancelUniqueWork(UNIQUE_WORK)
         } catch (_: Exception) {
         }
     }
