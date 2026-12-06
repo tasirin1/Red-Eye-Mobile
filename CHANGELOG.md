@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Peringatan admin-perangkat-dimatikan kini memakai context aplikasi yang ditangkap sebelum pekerjaan asinkron dimulai, konsisten dengan jalur peringatan lain di berkas yang sama.
+
 - Bila jumlah percobaan PIN salah tak terbaca, laporan ke pemilik kini jujur menyebut jumlahnya tak terbaca — bukan lagi mengklaim 0 percobaan pada peristiwa gagal buka kunci sungguhan.
 
 - Pengingat Setup pada pekerja penghidup kini memeriksa ketersediaan manajer notifikasi dengan aman dan mencatat bila tak tersedia, bukan hilang senyap karena lemparan cast.

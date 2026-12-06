@@ -66,13 +66,19 @@ class AdminReceiver : DeviceAdminReceiver() {
         } catch (_: Exception) {
         }
         val pending = try { goAsync() } catch (_: Exception) { null }
+        // appContext ditangkap DULU (issue #2215): lambda
+        // berjalan asinkron sesudah receiver selesai -
+        // memakai context receiver mentah di dalamnya
+        // tak konsisten dengan onPasswordFailed dan
+        // onDisableRequested di berkas ini.
+        val appContext = context.applicationContext
         com.redeye.parentalmonitor.utils.Background.runReceiver(pending) {
-            try { com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(context.applicationContext) } catch (_: Exception) { }
+            try { com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(appContext) } catch (_: Exception) { }
             try {
-                val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(context.applicationContext)
+                val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
                 if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
-                    com.redeye.parentalmonitor.data.MessageQueue.getInstance(context.applicationContext).addMessage("\u26A0\uFE0F Admin perangkat dimatikan di HP ini. Proteksi hapus aplikasi MATI.", true)
-                    com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(context.applicationContext)
+                    com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage("\u26A0\uFE0F Admin perangkat dimatikan di HP ini. Proteksi hapus aplikasi MATI.", true)
+                    com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
                 }
             } catch (e: Exception) {
                 android.util.Log.e("AdminReceiver", "Admin disabled alert failed", e)
