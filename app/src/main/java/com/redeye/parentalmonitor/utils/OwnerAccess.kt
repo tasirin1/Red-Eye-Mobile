@@ -9,4 +9,18 @@ object OwnerAccess {
         }
         return ownerId != 0L && senderId == ownerId.toString()
     }
+
+    // Audit 2244: gerbang kirim pra-login, fail-closed.
+    // Getter prefs menelan gagal baca dan mengembalikan
+    // default (owner 0, PIN ""), sehingga gerbang berbasis
+    // nilai mentah membaca "tak ada PIN" dan meloloskan
+    // kiriman. Cache kredensial hanya diperbarui dari baca
+    // yang stabil (refreshCreds), sama seperti gerbang
+    // perintah isOwner — bila cache masih mengingat PIN
+    // aktif tanpa owner, kiriman tetap terkunci walau prefs
+    // gagal dibaca (nilai prefs terbaca default saat itu).
+    fun awaitingLogin(cachedPinActive: Boolean, cachedOwnerId: Long, prefsOwnerId: Long, prefsPinActive: Boolean): Boolean {
+        if (cachedPinActive && cachedOwnerId == 0L) return true
+        return prefsOwnerId == 0L && prefsPinActive
+    }
 }

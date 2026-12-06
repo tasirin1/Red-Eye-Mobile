@@ -2328,9 +2328,18 @@ class MonitoringService : Service() {
 
     private fun awaitingOwnerLogin(): Boolean {
         return try {
-            preferencesManager.ownerUserId == 0L && preferencesManager.accessPin.isNotEmpty()
+            // Audit 2244: gerbang fail-closed — keputusan
+            // murni di OwnerAccess.awaitingLogin (diuji di
+            // OwnerAccessTest); baca prefs yang melempar
+            // mengunci (dulu: lolos).
+            OwnerAccess.awaitingLogin(
+                cachedAccessPinActive,
+                cachedOwnerId,
+                preferencesManager.ownerUserId,
+                preferencesManager.accessPin.isNotEmpty()
+            )
         } catch (_: Exception) {
-            false
+            true
         }
     }
 

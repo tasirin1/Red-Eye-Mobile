@@ -25,4 +25,29 @@ class OwnerAccessTest {
         assertFalse(OwnerAccess.isOwner("20", "10", 0L, false))
         assertFalse(OwnerAccess.isOwner("", "", 0L, false))
     }
+
+    @Test
+    fun awaitingLoginTerkunciBilaCacheMengingatLogout() {
+        // Audit 2244: sesudah logout (PIN aktif, owner 0),
+        // bila baca prefs gagal dan mengembalikan default
+        // (owner 0, PIN "") — gerbang lama meloloskan
+        // (false); cache yang mengingat keadaan logout
+        // tetap mengunci (true).
+        assertTrue(OwnerAccess.awaitingLogin(true, 0L, 0L, false))
+        // Cache dingin + prefs default (pemasangan baru,
+        // belum ada PIN): perilaku lama dipertahankan —
+        // tak ada yang bisa dikunci.
+        assertFalse(OwnerAccess.awaitingLogin(false, 0L, 0L, false))
+    }
+
+    @Test
+    fun awaitingLoginIkutPrefsBilaCacheSehat() {
+        // PIN aktif, belum login, cache sehat: terkunci.
+        assertTrue(OwnerAccess.awaitingLogin(true, 0L, 0L, true))
+        // Owner sudah login (cache maupun prefs): terbuka.
+        assertFalse(OwnerAccess.awaitingLogin(true, 10L, 10L, true))
+        assertFalse(OwnerAccess.awaitingLogin(false, 10L, 10L, true))
+        // Tanpa PIN sama sekali: terbuka (bukan pra-login).
+        assertFalse(OwnerAccess.awaitingLogin(false, 0L, 0L, false))
+    }
 }
