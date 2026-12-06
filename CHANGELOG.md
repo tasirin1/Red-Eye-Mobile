@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Jendela jeda pengingat kegagalan auth kini diklaim secara atomik: dua kegagalan yang dilaporkan bersamaan tidak lagi sama-sama lolos memasang pengingat, sementara kegagalan memasang tetap mengembalikan jendelanya.
+
 - Perintah pengubah/sensitif tanpa cap waktu kini dianggap basi dan ditolak: perlindungan anti-putar-ulang tidak lagi lolos total hanya karena cap waktu perintah kosong.
 
 - Tiga jawaban penolakan tombol di awal penanganan callback kini dibungkus pengaman seperti situs lain: gangguan jaringan saat menjawab tidak lagi membuat Telegram mengirim ulang callback yang sudah ditolak berulang-ulang.

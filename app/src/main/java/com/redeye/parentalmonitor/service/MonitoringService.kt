@@ -4352,10 +4352,19 @@ class MonitoringService : Service() {
         val now = android.os.SystemClock.elapsedRealtime()
         val lastReminder = slot.get()
         if (lastReminder != 0L && now - lastReminder < 6 * 60 * 60_000L) return
+        // Klaim jendela secara atomik (issue #2160): cek
+        // lalu cap telanjang membuat dua pelapor bersamaan
+        // sama-sama lolos. CAS mengklaim dulu; kegagalan
+        // pasang di bawah mengembalikannya (semantik #1558
+        // tetap: jendela tak hangus oleh pasang yang gagal).
+        if (!slot.compareAndSet(lastReminder, now)) return
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
                 androidx.core.content.ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
-            ) return
+            ) {
+                slot.compareAndSet(now, lastReminder)
+                return
+            }
             val tap = setupTapIntent()
             // Teks notifikasi menyamar penuh (issue #741): judul/teks lama
             // menyebut token, bot, dan Setup — membocorkan jati diri
@@ -4379,13 +4388,11 @@ class MonitoringService : Service() {
             val manager = getSystemService(NOTIFICATION_SERVICE) as android.app.NotificationManager
             manager.notify(if (slotTerpisah) STORAGE_LOSS_NOTIF_ID else AUTH_NOTIF_ID, notification)
             if (slotTerpisah) storageNotifPosted = true else authNotifPosted = true
-            // Cap throttle SESUDAH notify() berhasil
-            // (issue #1558): dulu dicap sebelum pasang —
-            // kegagalan pasang menelan jendela 6 jam
-            // seolah peringatan terkirim. Jalur worker
-            // sudah lama mencatat penanda sesudah notify.
-            slot.set(now)
+            // Cap throttle sudah terpasang lewat CAS klaim
+            // di atas (issue #2160); semantik #1558 dijaga
+            // oleh pengembalian klaim pada jalur gagal.
         } catch (_: Exception) {
+            slot.compareAndSet(now, lastReminder)
         }
     }
 
