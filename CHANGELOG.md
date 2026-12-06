@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- PIN akses kini disimpan dengan commit() seperti semua kredensial lain: PIN baru tidak lagi bisa hilang dan PIN lama bangkit hanya karena aplikasi mati sebelum simpanan asinkron sempat tertulis.
+
 - Laporan /status kini tetap terkirim walau sebagian setelan gagal terbaca: pemilik menerima status minimal yang menyebut penyimpanannya bermasalah, bukan keheningan total.
 
 - Kursor riwayat SMS/panggilan pada sinkron awal kini hanya maju untuk pesan yang benar-benar terkirim atau terantre di antrean persisten — pada mode antrean memori (penyimpanan terenkripsi tak tersedia), riwayat tidak lagi hilang permanen bila aplikasi mati sebelum antrean terkuras.

@@ -1836,7 +1836,13 @@ class PreferencesManager(context: Context) {
             synchronized(credentialLock) {
                 val editor = sharedPreferences.edit().putString(KEY_ACCESS_PIN, value)
                 if (value != accessPin) bumpCredentialGeneration(editor)
-                editor.apply()
+                // commit(), bukan apply() (issue #2150):
+                // PIN akses adalah keadaan keamanan (doktrin
+                // #1370) — apply() yang belum ter-flush saat
+                // proses mati membuat PIN lama bangkit dari
+                // cakram, sama seperti penulis kredensial lain
+                // yang semuanya commit().
+                editor.commit()
             }
         }
 
