@@ -4,6 +4,10 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import com.redeye.parentalmonitor.network.TelegramClient
+import com.redeye.parentalmonitor.network.TelegramMessage
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 // Pesan terakhir saat perangkat dimatikan (keputusan
 // pemilik 2026-11-12, paket jejak terakhir): pencuri
@@ -11,11 +15,12 @@ import android.content.IntentFilter
 // ACTION_SHUTDOWN dipakai mengantrekan pesan prioritas
 // berisi lokasi terakhir yang tersimpan. Pengiriman
 // adalah upaya terbaik yang balapan dengan proses mati
-// sistem: pesan masuk antrean persisten (pola yang sama
-// dengan AdminReceiver) dan dijadwalkan lewat
-// MessageScheduler — bila jaringan keburu putus, pesan
-// terkirim pada nyala berikutnya sebagai penanda kapan
-// dan di mana perangkat terakhir terlihat.
+// sistem: pesan dicoba kirim langsung dulu (pola
+// #2239), gagal = masuk antrean persisten dan
+// dijadwalkan lewat MessageScheduler — bila jaringan
+// keburu putus, pesan terkirim pada nyala berikutnya
+// sebagai penanda kapan dan di mana perangkat terakhir
+// terlihat.
 class ShutdownReceiver : BroadcastReceiver() {
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -23,28 +28,89 @@ class ShutdownReceiver : BroadcastReceiver() {
         val appContext = context.applicationContext
         // Sinkron di onReceive (issue #2159): ACTION_SHUTDOWN
         // tak memberi waktu tambahan dan goAsync tak menunda
-        // power-off, jadi rantai asinkron lama (refresh prefs
-        // terenkripsi -> susun -> antre) bisa kalah balapan
-        // dengan matinya sistem sebelum pesan masuk antrean
-        // sama sekali. Pekerjaan di sini terbatas (baca
-        // instans yang nyaris selalu sudah hidup di memori +
-        // satu persist antrean), jadi kerjakan langsung;
-        // pengiriman tetap upaya terbaik lewat antrean
-        // persisten + MessageScheduler seperti sebelumnya.
+        // power-off, jadi pekerjaan di sini terbatas dan
+        // langsung. Audit 2259: instans prefs disegarkan
+        // dulu seperti AdminReceiver/BootReceiver — tanpa
+        // ini, instans volatile (MemoryPrefs saat KeyStore
+        // gagal) bisa memegang nilai basi dan alert tetap
+        // terkirim sesudah pemilik mematikan monitoring.
         try {
+            try { com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(appContext) } catch (_: Exception) { }
             val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
             if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
-                // Audit 2239: nilai kembali addMessage dulu
-                // diabaikan — bila persist antrean gagal,
-                // alert perangkat-mati hilang tanpa log.
-                val masukAntrean = com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext)
-                    .addMessage(susunPesan(appContext, prefs), true)
-                if (!masukAntrean) {
-                    android.util.Log.w("ShutdownReceiver", "Alert perangkat-mati hilang: antrean gagal persist")
-                }
-                com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
+                kirimAlertMati(appContext, prefs)
+            }
+        } catch (e: Exception) {
+            android.util.Log.e("ShutdownReceiver", "Alert perangkat-mati gagal", e)
+        }
+    }
+
+    // Audit 2259: kirim langsung dulu (pola #2239) —
+    // antrean + jadwal saja berarti pesan baru sampai
+    // pada boot berikut, atau hilang total bila perangkat
+    // di-wipe sebelum boot itu. Berhasil langsung = tak
+    // diantrekan (hindari duplikat); gagal = antre +
+    // jadwalkan seperti sebelumnya, dan kegagalan
+    // penjadwalan dicatat, bukan hilang senyap.
+    private fun kirimAlertMati(appContext: Context, prefs: com.redeye.parentalmonitor.data.PreferencesManager) {
+        val teks = susunPesan(appContext, prefs)
+        if (kirimLangsung(appContext, prefs, teks)) return
+        // Audit 2239: nilai kembali addMessage dulu
+        // diabaikan — bila persist antrean gagal,
+        // alert perangkat-mati hilang tanpa log.
+        val masukAntrean = try {
+            com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext)
+                .addMessage(teks, true)
+        } catch (_: Exception) {
+            false
+        }
+        if (!masukAntrean) {
+            android.util.Log.w("ShutdownReceiver", "Alert perangkat-mati hilang: antrean gagal persist")
+            return
+        }
+        try {
+            com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
+        } catch (e: Exception) {
+            android.util.Log.w("ShutdownReceiver", "Alert perangkat-mati terantre tapi gagal dijadwalkan", e)
+        }
+    }
+
+    // Audit 2259: kirim sinkron best-effort via TelegramClient
+    // langsung — salinan pola AdminReceiver.kirimLangsung
+    // (#2239: gerbang blokir-auth + rate-limit global tetap
+    // berlaku; 429 ikut mengajari gerbang). Batas 10 dtk:
+    // gagal = false dan pemanggil jatuh ke antrean. Jujur
+    // batasnya: proses bisa mati di tengah kirim langsung
+    // sebelum antrean sempat ditulis — itu risiko sisa
+    // power-off yang tak bisa dihapus, hanya diperkecil
+    // karena kirim langsung yang berhasil tak butuh antrean.
+    private fun kirimLangsung(appContext: Context, prefs: com.redeye.parentalmonitor.data.PreferencesManager, teks: String): Boolean {
+        return try {
+            if (com.redeye.parentalmonitor.utils.NetworkUtils.isAuthBlocked(prefs)) return false
+            if (com.redeye.parentalmonitor.utils.NetworkUtils.rateLimitedRemainMs() > 0L) return false
+            val token = try { prefs.botToken } catch (_: Exception) { "" }
+            val chatId = try { prefs.chatId } catch (_: Exception) { "" }
+            if (token.isEmpty() || chatId.isEmpty()) return false
+            runBlocking {
+                withTimeoutOrNull(10_000L) {
+                    val response = TelegramClient.api.sendMessage(
+                        "https://api.telegram.org/bot${token}/sendMessage",
+                        TelegramMessage(chatId = chatId, text = teks, parseMode = "HTML")
+                    )
+                    if (response.code() == 429) {
+                        val retryAfter = try { com.redeye.parentalmonitor.utils.NetworkUtils.parseRetryAfter(response.errorBody()?.string()) } catch (_: Exception) { 5L }
+                        com.redeye.parentalmonitor.utils.NetworkUtils.noteRateLimited(retryAfter)
+                        false
+                    } else {
+                        if (!response.isSuccessful) {
+                            try { response.errorBody()?.close() } catch (_: Exception) { }
+                        }
+                        response.isSuccessful && response.body()?.ok == true
+                    }
+                } ?: false
             }
         } catch (_: Exception) {
+            false
         }
     }
 

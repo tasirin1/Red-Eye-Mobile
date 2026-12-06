@@ -42,6 +42,8 @@
 
 - Alarm liveness tak lagi berputar tanpa henti saat prefs tak terbaca: tiga kegagalan baca beruntun kini memunculkan pengingat lokal di HP (sekali per 6 jam, pola #2237) lalu membatalkan rantai alarm — sebelumnya tiap tembakan 10–15 menit hanya mencatat log dan menjadwal ulang, sehingga Keystore rusak permanen menguras baterai untuk I/O yang selalu gagal sementara monitoring mati tanpa satu pun sinyal. Kegagalan sesaat (di bawah 3×) tetap dijadwal ulang seperti biasa, dan coba-ulang tetap ada lewat watchdog periodik `BootRestartWorker` yang memasang ulang Liveness saat ia jalan; `BootRestartWorker` sendiri kini juga memunculkan pengingat lokal bila menyerah sesudah 5× retry gagal baca prefs, bukan menyerah diam-diam.
 
+- Alert perangkat-mati tak lagi memakai prefs basi dan tak lagi hanya mengandalkan antrean best-effort saat power-off: `ShutdownReceiver` kini menyegarkan instans prefs dulu seperti `AdminReceiver`/`BootReceiver` (tanpa ini instans volatile `MemoryPrefs` bisa memegang nilai basi sehingga alert tetap terkirim sesudah pemilik mematikan monitoring), lalu mencoba kirim langsung sinkron (pola #2239, batas 10 detik, gerbang blokir-auth + rate-limit tetap berlaku) sebelum jatuh ke antrean — berhasil langsung berarti tak diantrekan (hindari duplikat), gagal berarti antre + jadwalkan seperti sebelumnya, dan kegagalan penjadwalan kini dicatat ke log, bukan hilang senyap. Batas yang tersisa: proses tetap bisa mati di tengah kirim langsung sebelum antrean sempat ditulis — risiko sisa power-off yang diperkecil, bukan dihapus.
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed
