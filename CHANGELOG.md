@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Chat ID owner kini hanya diadopsi dari `parameters.migrate_to_chat_id` di JSON terstruktur Telegram: fallback regex atas badan error mentah (frasa `new chat id: N` atau kemunculan `migrate_to_chat_id` di luar objek `parameters`) dihapus, karena satu badan error bisa menulis ulang Chat ID owner secara permanen ke chat penyerang. Migrasi grup→supergrup yang sah tetap jalan (Telegram selalu mengirim ID itu di `parameters`).
+
 - Jalur tombol menu x: kini hanya meneruskan lagi perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini (regresi #2230, dipulihkan).
 
 - Penilaian mode aman kini menjepit lagi cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun (regresi #2227, dipulihkan).

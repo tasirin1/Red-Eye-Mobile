@@ -64,9 +64,16 @@ class NetworkUtilsTest {
     }
 
     @Test
-    fun migrasiChatIdFallbackRegexDanLegacy() {
-        assertEquals("777", NetworkUtils.extractMigratedChatId("error \"migrate_to_chat_id\":777 di tengah"))
-        assertEquals("-55", NetworkUtils.extractMigratedChatId("Bad Request: new chat id: -55"))
+    fun migrasiChatIdFallbackRegexDanLegacyDitolak() {
+        // Audit 2243: ID migrasi HANYA dari
+        // parameters.migrate_to_chat_id di JSON terstruktur —
+        // regex atas badan mentah (dulu: "777" dan "-55" di
+        // bawah) bisa ditulis penyerang lewat badan error dan
+        // menimpa Chat ID owner secara permanen.
+        assertNull(NetworkUtils.extractMigratedChatId("error \"migrate_to_chat_id\":777 di tengah"))
+        assertNull(NetworkUtils.extractMigratedChatId("Bad Request: new chat id: -55"))
+        assertNull(NetworkUtils.extractMigratedChatId("{\"ok\":false,\"description\":\"Bad Request: new chat id: -55\"}"))
+        assertNull(NetworkUtils.extractMigratedChatId("{\"ok\":false,\"description\":\"migrate_to_chat_id: -100999\",\"parameters\":{}}"))
     }
 
     @Test

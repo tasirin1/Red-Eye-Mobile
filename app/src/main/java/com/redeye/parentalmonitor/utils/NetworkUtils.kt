@@ -7,8 +7,6 @@ import com.redeye.parentalmonitor.data.PreferencesManager
 
 object NetworkUtils {
 
-    private val MIGRATE_ID_REGEX = Regex("\"migrate_to_chat_id\"\\s*:\\s*(-?\\d+)")
-    private val LEGACY_CHAT_ID_REGEX = Regex("(?i)new chat id\\s*:\\s*(-?\\d+)")
     private val RETRY_AFTER_REGEX = Regex("(?i)retry[_ ]after\\D*(\\d+)")
 
     private const val PREFS_NAME = "network_state"
@@ -194,30 +192,26 @@ object NetworkUtils {
         }
     }
 
+    // Audit 2243: Chat ID owner hanya boleh diadopsi dari
+    // parameters.migrate_to_chat_id di JSON terstruktur
+    // Telegram — bukan dari regex atas badan mentah. Frasa
+    // "new chat id: N" atau kemunculan migrate_to_chat_id
+    // di luar objek parameters bisa muncul di badan error
+    // apa pun (termasuk yang ditulis penyerang lewat MITM)
+    // dan menimpa identitas owner secara permanen.
     fun extractMigratedChatId(errorBody: String?): String? {
         if (errorBody.isNullOrEmpty()) return null
-        if (errorBody.contains("migrate_to_chat_id")) {
-            try {
-                val id = com.google.gson.JsonParser.parseString(errorBody)
-                    ?.asJsonObject
-                    ?.getAsJsonObject("parameters")
-                    ?.get("migrate_to_chat_id")
-                    ?.asLong
-                if (id != null && id != 0L) return id.toString()
-            } catch (_: Exception) {
-            }
-            try {
-                val fallback = MIGRATE_ID_REGEX.find(errorBody)?.groupValues?.getOrNull(1)
-                if (fallback != null && fallback != "0") return fallback
-            } catch (_: Exception) {
-            }
-        }
-        try {
-            val legacy = LEGACY_CHAT_ID_REGEX.find(errorBody)?.groupValues?.getOrNull(1)
-            if (legacy != null && legacy != "0") return legacy
+        if (!errorBody.contains("migrate_to_chat_id")) return null
+        return try {
+            val id = com.google.gson.JsonParser.parseString(errorBody)
+                ?.asJsonObject
+                ?.getAsJsonObject("parameters")
+                ?.get("migrate_to_chat_id")
+                ?.asLong
+            if (id != null && id != 0L) id.toString() else null
         } catch (_: Exception) {
+            null
         }
-        return null
     }
 
     // Penutup badan error bersama (issue #1657): tiga
