@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Gabungan pesan notifikasi panjang kini dipotong dengan pemotong aman di batasnya: emoji tepat di batas potong tidak lagi terbelah menjadi aksara rusak di pesan Telegram.
+
 - Pembatalan pada pengiriman notifikasi prioritas tidak lagi dianggap terkirim: notifikasi hanya dicap terkirim bila penyelamatannya ke antrean benar-benar berhasil.
 
 - Cache konfigurasi penerus notifikasi kini dibangun utuh dulu baru diterbitkan sekaligus: satu notifikasi tidak lagi dinilai berdasar campuran konfigurasi lama-baru yang tak pernah utuh.

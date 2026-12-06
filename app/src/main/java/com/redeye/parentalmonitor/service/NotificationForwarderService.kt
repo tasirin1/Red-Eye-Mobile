@@ -655,7 +655,12 @@ class NotificationForwarderService : NotificationListenerService() {
                         val sisa = 20_000 - sb.length
                         if (t.length <= sisa) sb.append(t) else sb.append(t.substring(0, sisa))
                     }
-                    val gabungPesan = sb.toString().trim()
+                    // safeCut akhir seperti jalur
+                    // EXTRA_TEXT_LINES (issue #2197): potong
+                    // telanjang di batas 20 rb bisa membelah
+                    // pasangan surrogate emoji tepat di batas.
+                    val gabungMentah = sb.toString().trim()
+                    val gabungPesan = if (gabungMentah.length >= 20_000) gabungMentah.take(com.redeye.parentalmonitor.utils.TextChunk.safeCut(gabungMentah, 20_000)) else gabungMentah
                     if (gabungPesan.length > body.length) {
                         body = gabungPesan
                         tumpukanGabung = gabungPesan
