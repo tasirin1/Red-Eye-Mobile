@@ -8,6 +8,8 @@
 
 - Foto dan jejak lokasi tidak lagi dikumpulkan pra-login: pemotretan otomatis (loop kamera, patroli, alert admin) ditahan bila owner belum login, dan titik jejak lokasi tidak lagi direkam ke `trail24` pra-login — foto/jejak dari masa logout tidak lagi terkirim sekaligus ke siapa pun yang login berikut. Perintah owner (`/photo`, `/hilang`, `/darurat`, `/lokasi`) tidak berubah karena hanya jalan saat sudah login; antrean offline foto yang dijepret saat login tetap jalan.
 
+- Anggaran brute-force kode pairing kini persisten lintas restart: jumlah tebakan `/start` yang gagal dan kunci 1 jam disimpan di prefs (jumlah + cap dinding, dan kunci jam ganda seperti kunci global `/login`), jadi restart proses/boot tidak lagi memberi 10 tebakan segar; anggaran dipulihkan sekali saat percobaan pairing pertama sesudah proses hidup, hitungan basi (>1 jam) dibuang, dan anggaran dibersihkan saat pairing berhasil.
+
 - Jalur tombol menu x: kini hanya meneruskan lagi perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini (regresi #2230, dipulihkan).
 
 - Penilaian mode aman kini menjepit lagi cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun (regresi #2227, dipulihkan).

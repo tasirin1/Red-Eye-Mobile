@@ -520,6 +520,9 @@ class PreferencesManager(context: Context) {
         private const val KEY_LOGIN_GLOBAL_LOCKOUT_ELAPSED_START = "login_global_lockout_elapsed_start"
         private const val KEY_LOGIN_SENDER_LOCKOUTS = "login_sender_lockouts"
         private const val KEY_LOGIN_FAIL_BUDGET = "login_fail_budget"
+        private const val KEY_PAIR_FAIL_BUDGET = "pair_fail_budget"
+        private const val KEY_PAIR_GLOBAL_LOCKOUT_UNTIL = "pair_global_lockout_until"
+        private const val KEY_PAIR_GLOBAL_LOCKOUT_ELAPSED_START = "pair_global_lockout_elapsed_start"
         private const val KEY_RESTORE_SECRET = "restore_code_secret"
         private const val KEY_AUDIT_LOG = "audit_log"
         const val KEY_CRED_ERROR = "credential_error"
@@ -1284,6 +1287,37 @@ class PreferencesManager(context: Context) {
             }
         }
     }
+
+    // Kunci anti-brute-force pairing persisten (issue
+    // #2246): pasangan jam ganda seperti kunci global
+    // /login (#1251), agar restart proses tak mereset
+    // kunci pairing 1 jam yang sedang berjalan.
+    val pairGlobalLockoutUntil: Long
+        get() = try { sharedPreferences.getLong(KEY_PAIR_GLOBAL_LOCKOUT_UNTIL, 0L) } catch (_: Exception) { 0L }
+
+    val pairGlobalLockoutElapsedStart: Long
+        get() = try { sharedPreferences.getLong(KEY_PAIR_GLOBAL_LOCKOUT_ELAPSED_START, 0L) } catch (_: Exception) { 0L }
+
+    // Tulis pasangan kunci global pairing dalam SATU commit
+    // terkunci (issue #2246, pola #1299): dua setter terpisah
+    // bisa sobek oleh mati proses di antaranya.
+    fun setPairGlobalLockout(untilWall: Long, elapsedStart: Long) {
+        synchronized(prefsRmwLock) {
+            try {
+                sharedPreferences.edit()
+                    .putLong(KEY_PAIR_GLOBAL_LOCKOUT_UNTIL, untilWall)
+                    .putLong(KEY_PAIR_GLOBAL_LOCKOUT_ELAPSED_START, elapsedStart)
+                    .commit()
+            } catch (_: Exception) {
+            }
+        }
+    }
+
+    // Anggaran gagal pairing persisten (issue #2246):
+    // "g=<global>,<capDinding>" seperti anggaran /login.
+    var pairFailBudget: String
+        get() = prefString(KEY_PAIR_FAIL_BUDGET, "")
+        set(value) { try { sharedPreferences.edit().putString(KEY_PAIR_FAIL_BUDGET, value).commit() } catch (_: Exception) { } }
 
     // Anggaran gagal /login persisten (issue #1257):
     // "g=<global>" + entri "senderId,jumlah,capDinding" dipisah ';'.

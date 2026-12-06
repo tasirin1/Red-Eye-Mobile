@@ -529,6 +529,11 @@ class MonitoringService : Service() {
         private const val RESTORE_CODE_LOCK_MS = 15 * 60_000L
         private const val LOGIN_GLOBAL_MAX_FAILS = 50
         private const val LOGIN_GLOBAL_LOCK_MS = 10 * 60_000L
+        // Anggaran pairing persisten (issue #2246): 10 tebakan
+        // gagal lalu kunci 1 jam — seperti anggaran /login,
+        // tetapi untuk kode pairing /start.
+        private const val PAIR_GLOBAL_MAX_FAILS = 10
+        private const val PAIR_LOCK_MS = 60 * 60_000L
         private const val LOGIN_ATTEMPT_THROTTLE_MS = 1_500L
         private const val MUTATING_MAX_AGE_SEC = 300L
         private const val NUMBER_INPUT_TTL_MS = 300_000L
@@ -2404,6 +2409,12 @@ class MonitoringService : Service() {
     private val pairAttemptAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val pairGlobalFails = java.util.concurrent.atomic.AtomicInteger(0)
     private val pairGlobalLockoutUntil = java.util.concurrent.atomic.AtomicLong(0L)
+    // Cap dinding gagal pairing global terakhir (issue
+    // #2246, pola #1295): anggaran persisten membawa cap
+    // ini agar pemulihan bisa membuang hitungan yang sudah
+    // lewat jendela kunci 1 jam.
+    private val pairGlobalLastWall = java.util.concurrent.atomic.AtomicLong(0L)
+    private val pairBudgetRestored = java.util.concurrent.atomic.AtomicBoolean(false)
     private val pairNoticeAt = java.util.concurrent.atomic.AtomicLong(0L)
     // Eviki peta cap waktu (issue #995): dulu clear() penuh
     // saat >200 entri ikut menghapus throttle/hint yang
@@ -2514,6 +2525,33 @@ class MonitoringService : Service() {
             preferencesManager.loginFailBudget = joined
         } catch (_: Exception) { }
         }
+    }
+
+    // Anggaran gagal pairing persisten (issue #2246): pola
+    // anggaran /login (#1257/#1295) — jumlah gagal global +
+    // cap dinding terakhir disimpan sebagai "g=<jumlah>,<cap>"
+    // di prefs; kunci 1 jam disimpan jam ganda seperti kunci
+    // global /login (#1251). Tanpa ini restart proses mereset
+    // anggaran 10 tebakan kode pairing ke nol.
+    private fun restorePairBudgetIfNeeded(wallNow: Long) {
+        if (!pairBudgetRestored.compareAndSet(false, true)) return
+        val raw = try { preferencesManager.pairFailBudget } catch (_: Exception) { "" }
+        if (raw.isEmpty()) return
+        val f = raw.split(",")
+        if (f.size != 2 || !f[0].startsWith("g=")) return
+        val count = f[0].substring(2).toIntOrNull() ?: return
+        val wall = f[1].toLongOrNull() ?: return
+        if (count <= 0 || wallNow - wall >= PAIR_LOCK_MS) return
+        if (count > pairGlobalFails.get()) {
+            pairGlobalFails.set(count)
+            pairGlobalLastWall.set(wall)
+        }
+    }
+
+    private fun persistPairBudget() {
+        try {
+            preferencesManager.pairFailBudget = "g=" + pairGlobalFails.get() + "," + pairGlobalLastWall.get()
+        } catch (_: Exception) { }
     }
 
     // Satu kunci untuk semua baca-ubah-tulis simpanan kunci
@@ -3699,7 +3737,21 @@ class MonitoringService : Service() {
                     // awal putaran di sini menelan pairing sah
                     // pada batch pasca-retry.
                     if (senderId.isNotEmpty() && msgChatId == senderId && senderId != responseChat && command == "/start" && arg.isNotEmpty()) {
-                        if (cachedOwnerId == 0L && android.os.SystemClock.elapsedRealtime() >= pairGlobalLockoutUntil.get()) {
+                        // Kunci pairing PERSISTEN dinilai lebih
+                        // dulu (issue #2246, pola #1251): restart
+                        // proses mengosongkan kunci memori, tetapi
+                        // kunci jam ganda di prefs tetap berlaku.
+                        val pairTerkunciPersisten = try {
+                            com.redeye.parentalmonitor.utils.RestorePinGate.locked(
+                                try { preferencesManager.pairGlobalLockoutUntil } catch (_: Exception) { 0L },
+                                System.currentTimeMillis(),
+                                try { preferencesManager.pairGlobalLockoutElapsedStart } catch (_: Exception) { 0L },
+                                android.os.SystemClock.elapsedRealtime(),
+                                PAIR_LOCK_MS
+                            )
+                        } catch (_: Exception) { false }
+                        if (!pairTerkunciPersisten) restorePairBudgetIfNeeded(System.currentTimeMillis())
+                        if (cachedOwnerId == 0L && !pairTerkunciPersisten && android.os.SystemClock.elapsedRealtime() >= pairGlobalLockoutUntil.get()) {
                             val nowPair = android.os.SystemClock.elapsedRealtime()
                             val lastPair = try { pairAttemptAt[senderId] ?: 0L } catch (_: Exception) { 0L }
                             if (nowPair - lastPair >= 30_000L) {
@@ -3725,6 +3777,13 @@ class MonitoringService : Service() {
                                         try { preferencesManager.clearOwnerPairCodeSync() } catch (_: Exception) { }
                                         try { pairAttemptAt.remove(senderId) } catch (_: Exception) { }
                                         try { pairGlobalFails.set(0) } catch (_: Exception) { }
+                                        // Anggaran + kunci pairing ikut
+                                        // dibersihkan (issue #2246, pola
+                                        // sukses /login): anggaran lama
+                                        // tak boleh bangkit lagi.
+                                        try { pairGlobalLastWall.set(0L) } catch (_: Exception) { }
+                                        try { preferencesManager.pairFailBudget = "" } catch (_: Exception) { }
+                                        try { preferencesManager.setPairGlobalLockout(0L, 0L) } catch (_: Exception) { }
                                         // Pendaftaran perintah diluncurkan
                                         // (issue #1861): dua panggilan
                                         // setMyCommands tak lagi menahan
@@ -3747,9 +3806,25 @@ class MonitoringService : Service() {
                                 } else {
                                     if (startChat == responseChat && pairCode.isNotEmpty()) {
                                         try {
-                                            if (pairGlobalFails.incrementAndGet() >= 10) {
+                                            val gagalPair = pairGlobalFails.incrementAndGet()
+                                            pairGlobalLastWall.set(System.currentTimeMillis())
+                                            persistPairBudget()
+                                            if (gagalPair >= PAIR_GLOBAL_MAX_FAILS) {
                                                 pairGlobalFails.set(0)
-                                                pairGlobalLockoutUntil.set(android.os.SystemClock.elapsedRealtime() + 3_600_000L)
+                                                // Persist ULANG sesudah penolan
+                                                // (issue #2246, pola #1295):
+                                                // persist di atas menulis nilai
+                                                // pra-lockout (>= ambang); tanpa
+                                                // ini nilai basi itu dipulihkan
+                                                // di setiap restart dan satu
+                                                // tebakan salah langsung mengunci
+                                                // lagi, padahal anggaran harus
+                                                // mulai dari nol sesudah lockout
+                                                // berjalan.
+                                                persistPairBudget()
+                                                val awalKunciPair = android.os.SystemClock.elapsedRealtime()
+                                                pairGlobalLockoutUntil.set(awalKunciPair + PAIR_LOCK_MS)
+                                                try { preferencesManager.setPairGlobalLockout(System.currentTimeMillis() + PAIR_LOCK_MS, awalKunciPair) } catch (_: Exception) { }
                                             }
                                         } catch (_: Exception) {
                                         }
