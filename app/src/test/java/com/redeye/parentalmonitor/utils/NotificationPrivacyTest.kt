@@ -108,24 +108,26 @@ class NotificationPrivacyTest {
     }
 
     @Test
-    fun plainSentencesMaskCodeShapedWords() {
-        // #2229 (dipulihkan #2240): kata huruf-saja 6-8 aksara
-        // ikut tertopeng di dalam pesan berkonteks OTP — harga
-        // yang diterima: kata biasa sepanjang itu ("dikirim",
-        // "aplikasi", "selesai") ikut tertutup. mask() hanya
-        // jalan bila shouldMask() benar, jadi pesan biasa
-        // tanpa penanda OTP/kode tidak tersentuh.
+    fun plainSentencesUntouchedLongMixedTokenMasked() {
+        // #2229 (dipulihkan #2240): kalimat biasa tanpa kode
+        // tetap utuh — kata biasa 6-8 aksara ("dikirim",
+        // "aplikasi", "selesai") TIDAK ikut tertopeng bila
+        // huruf kecil semua / kapital awal kalimat saja
+        // (tindak lanjut #2240: aturan huruf-saja tanpa
+        // syarat menelan kata biasa dan memerahkan 4 tes
+        // lama di CI). Token campuran panjang tetap ditutup.
         assertEquals(
-            "Kode verifikasi sudah •••• ke •••• Anda",
+            "Kode verifikasi sudah dikirim ke aplikasi Anda",
             NotificationPrivacy.mask("Kode verifikasi sudah dikirim ke aplikasi Anda")
         )
-        // Token campuran 17+ aksara kini tertopeng (#2229):
-        // "TRXAB12CD34EF56GH" (20 aksara) dan "selesai"
-        // (7 huruf) sama-sama tertutup.
+        // #654: batas atas token kode dinaikkan 10 -> 16 agar kode OTP
+        // alfanumerik yang lebih panjang ikut tertopeng; #2229
+        // menaikkannya lagi ke 64 — token campuran 20 aksara
+        // kini tertutup, kata "selesai" (7 huruf kecil) utuh.
         assertEquals("kode ••••", NotificationPrivacy.mask("kode AB12CD34EF5"))
         assertEquals("kode ••••", NotificationPrivacy.mask("kode A1B2C3D4E5F6"))
         assertEquals(
-            "ID transaksi •••• ••••",
+            "ID transaksi •••• selesai",
             NotificationPrivacy.mask("ID transaksi TRXAB12CD34EF56GH selesai")
         )
     }
@@ -139,8 +141,16 @@ class NotificationPrivacyTest {
         assertEquals("Kode verifikasi Anda: ••••", NotificationPrivacy.mask("Kode verifikasi Anda: aB3dE5fG7hJ9kL2mN4pQ"))
         assertEquals("Kode Anda: ••••", NotificationPrivacy.mask("Kode Anda: AbCdEf"))
         assertEquals("Kode Anda: ••••", NotificationPrivacy.mask("Kode Anda: AbCdEfGh"))
+        assertEquals("Kode Anda: ••••", NotificationPrivacy.mask("Kode Anda: ABCDEF"))
         // Kontrol: huruf-saja 5 aksara bukan panjang khas kode.
         assertEquals("Kode Anda: AbCdE", NotificationPrivacy.mask("Kode Anda: AbCdE"))
+        // Tindak lanjut #2240: huruf-saja tanpa huruf besar
+        // setelah huruf pertama tak terbedakan dari kata
+        // biasa — huruf kecil semua / kapital awal kalimat
+        // saja tetap utuh ("Alamat" 6 aksara lolos).
+        assertEquals("Kode Anda: abcdef", NotificationPrivacy.mask("Kode Anda: abcdef"))
+        assertEquals("Kode Anda: Abcdef", NotificationPrivacy.mask("Kode Anda: Abcdef"))
+        assertEquals("Kode Anda: Alamat", NotificationPrivacy.mask("Kode Anda: Alamat"))
         // Batas atas 64 (issue #2229): token 65+ aksara masih
         // lolos — batas yang diterima, bukan target.
         val token65 = "A1".repeat(32) + "B"

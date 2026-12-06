@@ -77,8 +77,18 @@ object NotificationPrivacy {
             // panjangnya khas kode verifikasi (6-8 aksara)
             // — kata biasa bahasa terhindar lewat konteks
             // OTP yang sudah menggerbang fungsi ini.
+            // Tindak lanjut #2240: huruf-saja hanya dihitung
+            // kode bila ada huruf BESAR setelah huruf pertama
+            // (CamelCase/UPPERCASE, mis. "AbCdEf", "ABCDEF") —
+            // aturan tanpa syarat ini terbukti menelan kata
+            // biasa ("rekening", "panjang", "minutes",
+            // "Alamat") dan memerahkan 4 tes lama di CI.
+            // Kode huruf-saja huruf kecil semua ("abcdef")
+            // atau kapital awal kalimat saja ("Abcdef")
+            // tak terbedakan dari kata biasa — tetap lolos
+            // (batas yang diterima, dicatat di README).
             if (token.any { it.isLetter() } && token.any { it.isDigit() }) MASK_TOKEN
-            else if (token.length in 6..8 && token.all { it.isLetter() }) MASK_TOKEN
+            else if (token.length in 6..8 && token.all { it.isLetter() } && token.drop(1).any { it.isUpperCase() }) MASK_TOKEN
             else token
         }
         // Kode 3 digit berdiri sendiri (issue #2240) — sengaja
