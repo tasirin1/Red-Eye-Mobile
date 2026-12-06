@@ -359,7 +359,12 @@ class CameraService(private val context: Context) {
                     } catch (_: Exception) {
                     }
                 }, flowHandler)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                // Tercatat (issue #2204): registrasi gagal
+                // berarti metering berjalan lewat fallback
+                // 3 detik — jepretan lebih lambat, dan tanpa
+                // log penyebabnya tak terlihat.
+                Log.w(TAG, "Pasang listener frame metering gagal: ${e.message}")
             }
             // Alokasi berpasangan dijaga (issue #1268):
             // releaseOwned() baru ada sesudah ImageReader lahir,

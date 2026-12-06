@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan memasang listener frame metering kamera kini tercatat di log, jadi jepretan yang berjalan lambat lewat jalur cadangan punya penjelasan yang terlihat.
+
 - Kegagalan sapuan berkas sisa kamera saat awal kini tercatat di log: folder antrean yang tak terbaca tidak lagi membuat berkas yatim menumpuk selamanya tanpa jejak.
 
 - Saat sesi kamera tersusul, medan pembaca gambar dan permukaan kini dinullkan sebelum dilepas: objek yang sama tidak lagi ditutup dua kali oleh jalur pembersihan sesudahnya.
