@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Laporan crash kini juga menyamarkan rahasia kode pemulihan, bukan hanya token, chat, dan PIN akses: pesan galat jalur pemulihan tidak lagi bisa membawanya apa adanya.
+
 - Bila penyimpanan gagal dibangun saat Kalkulator dibuka, aplikasi kini menjadwalkan penghidupan ulang sebagai coba-lagi: pemantauan tidak lagi gugur diam-diam sampai Kalkulator dibuka berikutnya.
 
 - Bila daftar SIM belum terbaca (telephony belum siap atau tanpa SIM), label SIM kini menahan hasil gagal itu 30 detik: laporan 200 panggilan tidak lagi mengulang panggilan sistem yang sama untuk setiap baris.

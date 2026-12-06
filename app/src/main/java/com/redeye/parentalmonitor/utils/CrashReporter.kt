@@ -492,7 +492,12 @@ object CrashReporter {
         var raw = body.toString()
         val secrets = try {
             val prefs = PreferencesManager.getInstance(context)
-            arrayOf(prefs.botToken, prefs.chatId, prefs.accessPin)
+            // Rahasia pemulihan ikut diredaksi (issue
+            // #2224): daftar lama hanya menutup token/chat/
+            // PIN akses, jadi pesan pengecualian jalur
+            // restore bisa membawa rahasia pemulihan apa
+            // adanya ke laporan.
+            arrayOf(prefs.botToken, prefs.chatId, prefs.accessPin, prefs.peekRestoreCodeSecret())
         } catch (_: Exception) {
             emptyArray()
         }

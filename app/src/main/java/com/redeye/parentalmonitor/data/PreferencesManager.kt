@@ -1296,6 +1296,14 @@ class PreferencesManager(context: Context) {
         get() = prefString(KEY_LOGIN_SENDER_LOCKOUTS, "")
         set(value) { try { sharedPreferences.edit().putString(KEY_LOGIN_SENDER_LOCKOUTS, value).commit() } catch (_: Exception) { } }
 
+    // Baca-saja tanpa membuat (issue #2224): untuk
+    // redaksi laporan crash — ensure* tak boleh dipanggil
+    // dari jalur crash karena ia MEMBUAT rahasia baru
+    // bila belum ada.
+    fun peekRestoreCodeSecret(): String {
+        return try { sharedPreferences.getString(KEY_RESTORE_SECRET, "") ?: "" } catch (_: Exception) { "" }
+    }
+
     fun ensureRestoreCodeSecret(): String {
         // Kunci khusus (issue #1179): sebelumnya meminjam
         // auditLock milik log audit — menyesatkan pembaca dan
