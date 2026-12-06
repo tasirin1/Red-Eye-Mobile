@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penyimpanan laporan crash kini menangkap juga kegagalan kelas Error (mis. kehabisan memori saat menyusun laporan) dan mencoba laporan minimal: crash terberat tidak lagi hilang tanpa laporan sama sekali.
+
 - Laporan crash kini juga menyamarkan rahasia kode pemulihan, bukan hanya token, chat, dan PIN akses: pesan galat jalur pemulihan tidak lagi bisa membawanya apa adanya.
 
 - Bila penyimpanan gagal dibangun saat Kalkulator dibuka, aplikasi kini menjadwalkan penghidupan ulang sebagai coba-lagi: pemantauan tidak lagi gugur diam-diam sampai Kalkulator dibuka berikutnya.

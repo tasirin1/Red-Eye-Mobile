@@ -100,6 +100,16 @@ object CrashReporter {
         try {
             savePending(context.applicationContext, buildReport(context.applicationContext, thread, error, background))
         } catch (_: Exception) {
+        } catch (t: Throwable) {
+            // Kelas Error ikut ditangkap (issue #2225):
+            // crash OOM bisa membuat buildReport sendiri
+            // melempar Error tepat saat memori kritis —
+            // laporan untuk crash yang paling penting itu
+            // dulu hilang total. Coba laporan minimal.
+            try {
+                savePending(context.applicationContext, "<b>Force close</b>\n<pre>" + error.javaClass.name + "</pre>")
+            } catch (_: Throwable) {
+            }
         }
     }
 
