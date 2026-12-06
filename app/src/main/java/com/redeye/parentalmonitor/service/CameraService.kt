@@ -635,8 +635,21 @@ class CameraService(private val context: Context) {
                 pendingOut = null
                 if (activeVideoFile === finishedFile || activeVideoFile === file) activeVideoFile = null
                 try { java.io.File(com.redeye.parentalmonitor.utils.MediaDirs.queueDir(context), "rekam_video_aktif.txt").delete() } catch (_: Exception) { }
-                if (activeRecorder === finishedRecorder) activeRecorder = null
+                // Penutupan device/sesi/thread dilakukan DI
+                // SINI bila alur ini pemiliknya (issue #2201):
+                // dulu bergantung penuh pada cabang
+                // ownsDevice di stop Runnable — bila
+                // pencocokan activeRecorder di sana meleset,
+                // tak ada jalur lain menutup kamera dan
+                // jepretan berikutnya gagal. teardownDevice
+                // idempoten (berpenjaga null), jadi aman
+                // walau stop Runnable juga berjalan.
+                val ownsDevice = activeRecorder === finishedRecorder
+                if (ownsDevice) activeRecorder = null
                 onVideoTaken(file)
+                if (ownsDevice) {
+                    try { teardownDevice() } catch (_: Exception) { }
+                }
                 if (com.redeye.parentalmonitor.BuildConfig.DEBUG) Log.i(TAG, "Video saved")
             } else {
                 try {

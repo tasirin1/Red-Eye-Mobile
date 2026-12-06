@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penyelesaian rekaman video kini menutup sesi, device kamera, dan thread latarnya sendiri bila alur itu pemiliknya — tidak lagi bergantung pada satu-satunya jalur stop yang pencocokannya bisa meleset.
+
 - Setiap tugas monitor aksesibilitas kini dibungkus penangkap di perbatasan penyerahannya: satu kegagalan di dalam tugas tidak lagi bisa merambat ke callback sistem dan menjatuhkan proses.
 
 - Penyambungan monitor aksesibilitas kini mempertahankan instance penyimpanan lama yang masih sah bila pengambilan instance baru gagal sesaat, jadi fungsi pemantauan tidak diam-diam berhenti sesudah boot.
