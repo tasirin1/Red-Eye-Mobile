@@ -1351,6 +1351,12 @@ object A11yMonitor {
         try { node.recycle() } catch (_: Exception) { }
     }
 
+    @Suppress("DEPRECATION")
+    private fun recycleWindow(window: android.view.accessibility.AccessibilityWindowInfo) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) return
+        try { window.recycle() } catch (_: Exception) { }
+    }
+
     // Pasangan kedua: kena kata pantau dari teks UTUH node (issue
     // #830), di luar potongan snapshot.
     private fun collectSnapshot(service: AccessibilityService, expectedPackage: String, keywords: List<String> = emptyList()): Pair<ScreenSnapshot, String?> {
@@ -1370,14 +1376,22 @@ object A11yMonitor {
             val daftar = try { service.windows } catch (_: Exception) { null }
             if (daftar != null) {
                 for (jendela in daftar) {
-                    val calon = try { jendela.root } catch (_: Exception) { null } ?: continue
-                    val pkgCalon = try { calon.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
-                    if (pkgCalon == expectedPackage) {
-                        terpilih = calon
-                        dariJendelaLain = true
-                        break
+                    // Objek jendela perolehan WAJIB
+                    // di-recycle juga (issue #2198): dulu
+                    // hanya akar nodenya, jendelanya bocor
+                    // pada tiap sapuan split-screen.
+                    try {
+                        val calon = try { jendela.root } catch (_: Exception) { null } ?: continue
+                        val pkgCalon = try { calon.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
+                        if (pkgCalon == expectedPackage) {
+                            terpilih = calon
+                            dariJendelaLain = true
+                            break
+                        }
+                        recycleNode(calon)
+                    } finally {
+                        recycleWindow(jendela)
                     }
-                    recycleNode(calon)
                 }
             }
             if (terpilih == null) return ScreenSnapshot(emptyList(), false) to null

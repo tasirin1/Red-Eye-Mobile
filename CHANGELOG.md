@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Objek jendela aksesibilitas dari daftar jendela layanan kini di-recycle seperti akar nodenya, menutup kebocoran objek pada tiap sapuan layar belah.
+
 - Gabungan pesan notifikasi panjang kini dipotong dengan pemotong aman di batasnya: emoji tepat di batas potong tidak lagi terbelah menjadi aksara rusak di pesan Telegram.
 
 - Pembatalan pada pengiriman notifikasi prioritas tidak lagi dianggap terkirim: notifikasi hanya dicap terkirim bila penyelamatannya ke antrean benar-benar berhasil.
