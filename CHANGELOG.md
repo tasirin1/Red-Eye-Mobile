@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pembatalan coroutine tidak lagi ditelan di pemeriksaan SIM berubah, kabar baterai pulih, dan pencabutan blokir kamera: sinyal batal kini diteruskan ke pemanggil seperti fungsi-fungsi lain.
+
 - Batas laju /ping kini memeriksa dan mencatat dalam satu gerak atomik: dua /ping bersamaan dari pengirim yang sama tidak lagi sama-sama lolos memicu foto dan penyalaan ulang loop.
 
 - Jawaban /heartbeat kini diverifikasi dengan membaca balik setelannya: bila simpanan gagal, pemilik diberi tahu setelannya gagal disimpan — bukan klaim menyala yang membuat ketiadaan laporan salah dibaca sebagai HP mati.

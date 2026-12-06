@@ -10380,6 +10380,11 @@ class MonitoringService : Service() {
             } else {
                 lowPowerNotified = false
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Pembatalan tak boleh ditelan (issue #2169,
+            // aturan #1013): pemanggil wajib menerima sinyal
+            // batal dari titik ini juga.
+            throw e
         } catch (_: Exception) {
         }
     }
@@ -12313,6 +12318,10 @@ class MonitoringService : Service() {
             if (status != SendStatus.DROPPED) {
                 try { preferencesManager.simIdentity = current } catch (_: Exception) { }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Pembatalan tak boleh ditelan (issue #2169,
+            // aturan #1013).
+            throw e
         } catch (_: Exception) {
         }
     }
@@ -13852,6 +13861,10 @@ class MonitoringService : Service() {
             preferencesManager.setPhotoPause(0L, PHOTO_PAUSE_NONE)
             cachedPhotoPausedUntil = 0L
             sendToTelegram("✅ Blokir kamera dicabut — foto otomatis jalan lagi.")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Pembatalan tak boleh ditelan (issue #2169,
+            // aturan #1013).
+            throw e
         } catch (_: Exception) {
         }
     }
