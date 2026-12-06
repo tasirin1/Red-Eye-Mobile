@@ -189,16 +189,35 @@ class PreferencesManager(context: Context) {
                 while (!stable && attempts < 5) {
                     attempts++
                     val cur: Map<String, Any?> = try { HashMap(mem?.all ?: emptyMap<String, Any?>()) } catch (_: Exception) { emptyMap<String, Any?>() }
+                    // Kunci yang dihapus selama sesi volatile
+                    // (issue #2253): dibaca segar tiap percobaan
+                    // dari MemoryPrefs — jepretan sekali di luar
+                    // loop bisa basi bila kunci dihapus lalu
+                    // ditulis lagi di tengah upgrade, dan cek
+                    // stabilitas hanya membandingkan cur, bukan
+                    // jepretan itu. Hanya kunci yang masih
+                    // hilang dari cur yang dibuang (removed -
+                    // cur.keys): tulis ulang sesudah hapus
+                    // membatalkan penghapusan itu.
+                    val removed: Set<String> = try { (mem as? MemoryPrefs)?.removedKeysSnapshot() ?: emptySet() } catch (_: Exception) { emptySet() }
                     // Gabung, jangan timpa (issue #942): kunci yang
                     // hanya ada di store persisten lama (mis.
                     // kredensial) wajib selamat dari upgrade —
                     // snapshot volatile menang per kunci yang sama,
                     // bukan menghapus sisanya. Penghapusan yang
-                    // terjadi selama sesi volatile memang tak ikut
-                    // terbawa; kehilangan penghapusan jauh lebih
-                    // aman daripada kehilangan kredensial.
+                    // terjadi selama sesi volatile kini ikut
+                    // terbawa (issue #2253): kunci yang eksplisit
+                    // dihapus dicatat MemoryPrefs dan dibuang dari
+                    // gabungan — tanpa ini rahasia restore yang
+                    // dihapus saat volatile bangkit dari store
+                    // lama. Kunci yang tak pernah disentuh tetap
+                    // selamat, jadi tradeoff #942 (kehilangan
+                    // penghapusan lebih aman daripada kehilangan
+                    // kredensial) tetap berlaku: yang hilang
+                    // hanyalah penghapusan yang memang diminta.
                     val merged = HashMap(firstTarget)
                     merged.putAll(cur)
+                    merged.keys.removeAll(removed - cur.keys)
                     if (!syncPrefsInto(mem, fresh, merged)) return UpgradeResult.FAILED
                     val after: Map<String, Any?> = try { HashMap(mem?.all ?: emptyMap<String, Any?>()) } catch (_: Exception) { emptyMap<String, Any?>() }
                     val freshNow: Map<String, Any?> = try { HashMap(fresh.all) } catch (_: Exception) { emptyMap<String, Any?>() }
@@ -230,6 +249,25 @@ class PreferencesManager(context: Context) {
             // membangkitkan himpunan lama menimpa gabungan
             // yang baru saja ditulis ke store persisten.
             synchronized(a11yKnownAppsLock) { knownAppsMirror = null }
+            if (adopt) {
+                // Jalur adopsi (issue #2253): store persisten
+                // dipakai apa adanya tanpa gabung, jadi
+                // penghapusan volatile yang tercatat tak ikut —
+                // hapus eksplisit di sini, dengan jepretan
+                // segar (tulis ulang sesudah hapus sudah
+                // mengeluarkan kunci dari daftar). Di jalur
+                // gabung, syncPrefsInto sudah membuang kunci
+                // yang tak ada di merged, jadi tak perlu
+                // diulang.
+                val removedNow: Set<String> = try { (mem as? MemoryPrefs)?.removedKeysSnapshot() ?: emptySet() } catch (_: Exception) { emptySet() }
+                if (removedNow.isNotEmpty()) {
+                    try {
+                        val editor = fresh.edit()
+                        for (key in removedNow) editor.remove(key)
+                        editor.commit()
+                    } catch (_: Exception) { }
+                }
+            }
             if (!adopt) {
                 var guard = 0
                 var stablePasses = 0
@@ -3405,6 +3443,16 @@ class PreferencesManager(context: Context) {
 private class MemoryPrefs : SharedPreferences {
     private val data = java.util.concurrent.ConcurrentHashMap<String, Any?>()
     private val listeners = mutableSetOf<SharedPreferences.OnSharedPreferenceChangeListener>()
+    // Kunci yang dihapus selama mode volatile (issue
+    // #2253): upgrade menggabung isi store persisten
+    // lama, jadi penghapusan yang tak tercatat bangkit
+    // lagi dari sana. Dicatat di apply() agar upgrade
+    // bisa menghormatinya; tulis ulang sesudah hapus
+    // mengeluarkan kunci dari daftar (penghapusan yang
+    // dibatalkan bukan penghapusan).
+    private val removedKeys = java.util.Collections.synchronizedSet(HashSet<String>())
+
+    fun removedKeysSnapshot(): Set<String> = HashSet(removedKeys)
     override fun getAll(): Map<String, *> = HashMap(data)
     override fun getString(key: String, defValue: String?): String? = data[key] as? String ?: defValue
     override fun getStringSet(key: String, defValues: Set<String>?): Set<String>? {
@@ -3449,6 +3497,15 @@ private class MemoryPrefs : SharedPreferences {
             if (clearAll) data.clear()
             for ((k, v) in pending) {
                 if (v == null) data.remove(k) else data[k] = v
+            }
+            // Catat penghapusan bersih (issue #2253):
+            // clear() menghapus semua kunci saat itu, lalu
+            // tiap entri pending: null berarti hapus,
+            // non-null berarti tulis (membatalkan hapus
+            // sebelumnya atas kunci yang sama).
+            if (clearAll) removedKeys.addAll(clearedKeys)
+            for ((k, v) in pending) {
+                if (v == null) removedKeys.add(k) else removedKeys.remove(k)
             }
             val changed = HashSet(pending.keys)
             changed.addAll(clearedKeys)
