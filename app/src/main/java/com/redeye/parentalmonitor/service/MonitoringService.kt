@@ -8311,7 +8311,14 @@ class MonitoringService : Service() {
                         }
                     }
                     val sentSmsPart = sendFitted(message, queueOnFail = true, queuePriority = true)
-                    if (sentSmsPart != SendStatus.DROPPED) {
+                    // QUEUED hanya setara terkirim bila antrean
+                    // persisten (issue #2148): pada mode volatil
+                    // (penyimpanan terenkripsi tak tersedia) isi
+                    // antrean hilang bila proses mati, jadi kursor
+                    // tak boleh maju — riwayat dibaca ulang pada
+                    // sinkron berikutnya daripada hilang permanen.
+                    val smsTercatat = sentSmsPart == SendStatus.SENT || (sentSmsPart == SendStatus.QUEUED && !messageQueue.isVolatileOnly())
+                    if (smsTercatat) {
                         val topPart = part.maxWithOrNull(compareBy({ it.date }, { it.id }))
                         val topPrev = smsTop
                         if (topPart != null && (topPrev == null || topPart.date > topPrev.date || (topPart.date == topPrev.date && topPart.id > topPrev.id))) {
@@ -8370,7 +8377,9 @@ class MonitoringService : Service() {
                         }
                     }
                     val sentCallPart = sendFitted(message, queueOnFail = true, queuePriority = true)
-                    if (sentCallPart != SendStatus.DROPPED) {
+                    // Pola #2148 yang sama untuk panggilan.
+                    val callTercatat = sentCallPart == SendStatus.SENT || (sentCallPart == SendStatus.QUEUED && !messageQueue.isVolatileOnly())
+                    if (callTercatat) {
                         val topPart = part.maxWithOrNull(compareBy({ it.date }, { it.id }))
                         val topPrev = callTop
                         if (topPart != null && (topPrev == null || topPart.date > topPrev.date || (topPart.date == topPrev.date && topPart.id > topPrev.id))) {
