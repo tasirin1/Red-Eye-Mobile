@@ -4,8 +4,11 @@ import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.os.PowerManager
 import android.os.SystemClock
+import androidx.core.app.NotificationCompat
+import com.redeye.parentalmonitor.ParentalMonitorApp
 import com.redeye.parentalmonitor.R
 import com.redeye.parentalmonitor.data.MessageQueue
 import com.redeye.parentalmonitor.data.PreferencesManager
@@ -23,6 +26,18 @@ object Liveness {
     private const val STALE_GAP_MS = 15 * 60_000L
     private const val KILLS_PER_REPORT = 3
     private const val REPORT_COOLDOWN_MS = 6 * 60 * 60_000L
+    // Audit 2258: batas kegagalan baca prefs beruntun
+    // sebelum alarm liveness berhenti berputar — di bawah
+    // ambang, kegagalan sesaat masih dijadwal ulang seperti
+    // biasa; pada ambang, pemilik diberi pengingat lokal
+    // dan rantai alarm dibatalkan (coba-ulang diserahkan ke
+    // watchdog periodik BootRestartWorker yang memang
+    // memasang ulang Liveness, issue #928/#1259).
+    private const val PREFS_FAIL_MAX = 3
+    private const val PREFS_FAIL_NOTIF_ID = 7
+    private const val PREFS_FAIL_THROTTLE_MS = 6 * 60 * 60_000L
+    private val prefsFailStreak = java.util.concurrent.atomic.AtomicInteger(0)
+    private val lastPrefsFailElapsed = java.util.concurrent.atomic.AtomicLong(0L)
     private const val ALIVE_WRITE_MIN_GAP_MS = 60_000L
     private val lastWriteAt = java.util.concurrent.atomic.AtomicLong(0L)
     private val healthyStreak = java.util.concurrent.atomic.AtomicInteger(0)
@@ -104,6 +119,13 @@ object Liveness {
         val catatanRegang = if (efektif > ms) context.getString(R.string.liveness_watchdog_stretched, ms / 60_000L) else ""
         // Kejujuran Doze (issue #1502): lihat intervalText.
         return dasar + catatanRegang + if (ms == URGENT_INTERVAL_MS) context.getString(R.string.liveness_watchdog_doze) else ""
+    }
+
+    // Audit 2258: murni & teruji JVM — true bila rentetan
+    // kegagalan baca prefs sudah mencapai ambang dan alarm
+    // liveness harus berhenti berputar + memberi sinyal.
+    fun prefsFailExhausted(streak: Int): Boolean {
+        return streak >= PREFS_FAIL_MAX
     }
 
     fun noteKillDetected() {
@@ -283,9 +305,13 @@ object Liveness {
             PreferencesManager.getInstance(context)
         } catch (e: Exception) {
             android.util.Log.e("Liveness", "wake-up aborted: preferences unavailable", e)
-            schedule(context)
+            onPrefsReadFailed(context)
             return
         }
+        // Baca prefs berhasil: rentetan gagal direset —
+        // kegagalan lama tak boleh menumpuk sampai ambang
+        // sesudah baca pulih (Audit 2258).
+        prefsFailStreak.set(0)
         when (allowedCheck(manager)) {
             AllowedCheck.DENIED -> {
                 // Jeda bukan mati (issue #1276): penolakan yang
@@ -303,7 +329,7 @@ object Liveness {
                 return
             }
             AllowedCheck.READ_FAILED -> {
-                schedule(context)
+                onPrefsReadFailed(context)
                 return
             }
             AllowedCheck.ALLOWED -> {
@@ -370,6 +396,71 @@ object Liveness {
                 MessageScheduler.scheduleBootRestart(context)
             } catch (_: Exception) {
             }
+        }
+    }
+
+    // Audit 2258: satu kegagalan baca prefs masih dijadwal
+    // ulang (bisa sesaat); tiga beruntun berarti Keystore/
+    // prefs rusak menetap — alarm yang terus menembak tiap
+    // 10–15 menit hanya membakar baterai untuk I/O yang
+    // selalu gagal sementara layanan mati diam-diam. Maka
+    // pemilik diberi pengingat lokal (throttle 6 jam, pola
+    // #2237) dan rantai alarm dibatalkan; coba-ulang tetap
+    // ada lewat watchdog periodik BootRestartWorker.
+    private fun onPrefsReadFailed(context: Context) {
+        val streak = prefsFailStreak.incrementAndGet()
+        if (!prefsFailExhausted(streak)) {
+            schedule(context)
+            return
+        }
+        notifyPrefsUnreadable(context)
+        cancel(context)
+    }
+
+    private fun notifyPrefsUnreadable(context: Context) {
+        val nowElapsed = SystemClock.elapsedRealtime()
+        val lastElapsed = lastPrefsFailElapsed.get()
+        if (lastElapsed != 0L && nowElapsed - lastElapsed < PREFS_FAIL_THROTTLE_MS) return
+        val nowWall = System.currentTimeMillis()
+        try {
+            val meta = context.getSharedPreferences(PreferencesManager.BOOT_META_PREFS_NAME, Context.MODE_PRIVATE)
+            val lastWall = meta.getLong("last_liveness_prefs_wall", 0L)
+            val sinceLast = nowWall - lastWall
+            if (lastWall != 0L && sinceLast > -PREFS_FAIL_THROTTLE_MS && sinceLast < PREFS_FAIL_THROTTLE_MS) return
+        } catch (_: Exception) {
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) return
+        } catch (_: Exception) {
+        }
+        try {
+            val tap = PendingIntent.getActivity(
+                context,
+                0,
+                Intent(context, com.redeye.parentalmonitor.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = NotificationCompat.Builder(context, ParentalMonitorApp.RESUME_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(context.getString(R.string.app_name))
+                .setContentText(context.getString(R.string.auth_reminder_text))
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .build()
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            if (manager == null) {
+                android.util.Log.w("Liveness", "NotificationManager tak tersedia; pengingat prefs dilewati")
+                return
+            }
+            manager.notify(PREFS_FAIL_NOTIF_ID, notification)
+            lastPrefsFailElapsed.set(nowElapsed)
+            try {
+                context.getSharedPreferences(PreferencesManager.BOOT_META_PREFS_NAME, Context.MODE_PRIVATE).edit().putLong("last_liveness_prefs_wall", nowWall).apply()
+            } catch (_: Exception) {
+            }
+        } catch (_: Exception) {
         }
     }
 

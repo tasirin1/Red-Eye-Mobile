@@ -139,6 +139,11 @@ class BootRestartWorker(
             PreferencesManager.refreshInstance(appContext)
             PreferencesManager.getInstance(appContext)
         } catch (_: Exception) {
+            // Audit 2258: menyerah sesudah 5x retry tanpa
+            // satu pun sinyal membuat layanan mati diam-diam
+            // — pengingat lokal sekali sebelum jaring
+            // pengaman, seperti pengingat storage-fallback.
+            if (runAttemptCount >= 5) postPrefsFailureReminder(appContext)
             return if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
         }
         try {
@@ -247,6 +252,13 @@ class BootRestartWorker(
         postSetupReminder(context, R.string.storage_fallback_title, R.string.storage_fallback_text, "last_storage_warn_elapsed", STORAGE_NOTIF_ID)
     }
 
+    // Audit 2258: slot yang sama dengan pengingat
+    // Liveness (ID 7) — satu pengingat "pengaturan tak
+    // terbaca", bukan dua tumpuk.
+    private fun postPrefsFailureReminder(context: Context) {
+        postSetupReminder(context, R.string.storage_fallback_title, R.string.storage_fallback_text, "last_prefs_fail_elapsed", PREFS_FAIL_NOTIF_ID)
+    }
+
     private fun postSetupReminder(context: Context, titleRes: Int, textRes: Int, markerKey: String, notifId: Int) {
         val nowResume = android.os.SystemClock.elapsedRealtime()
         val lastAt = lastReminderAt[markerKey] ?: 0L
@@ -303,6 +315,7 @@ class BootRestartWorker(
         private const val NOTIF_ID = 2
         private const val RESUME_NOTIF_ID = 3
         private const val STORAGE_NOTIF_ID = 4
+        private const val PREFS_FAIL_NOTIF_ID = 7
         private val lastReminderAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     }
 }

@@ -56,4 +56,16 @@ class LivenessTest {
         assertEquals("1 jam 31 menit", Liveness.gapText(5_460_000L))
         assertEquals("2 jam 0 menit", Liveness.gapText(7_200_000L))
     }
+
+    // Audit 2258: ambang kegagalan baca prefs beruntun.
+    @Test fun gagalBacaPrefsBelumHabisDiBawahAmbang() {
+        assertFalse(Liveness.prefsFailExhausted(0))
+        assertFalse(Liveness.prefsFailExhausted(1))
+        assertFalse(Liveness.prefsFailExhausted(2))
+    }
+
+    @Test fun gagalBacaPrefsHabisPadaAmbang() {
+        assertTrue(Liveness.prefsFailExhausted(3))
+        assertTrue(Liveness.prefsFailExhausted(4))
+    }
 }
