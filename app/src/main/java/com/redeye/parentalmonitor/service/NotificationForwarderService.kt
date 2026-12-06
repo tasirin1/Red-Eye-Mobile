@@ -453,17 +453,23 @@ class NotificationForwarderService : NotificationListenerService() {
 
     private fun refreshCfgCache(prefs: PreferencesManager, now: Long) {
         val genAwal = cfgCacheGen
-        cfgCacheEnabled = try {
+        // Snapshot dibangun LOKAL lalu diterbitkan utuh
+        // (issue #2195): menulis tiga medan satu-satu dari
+        // tiga bacaan prefs terpisah membuat pembaca di
+        // tengah refresh menilai berdasar kombinasi
+        // konfigurasi yang tak pernah utuh (mis. user
+        // mematikan monitoring tepat di tengah refresh).
+        val snapEnabled = try {
             prefs.isMonitoringEnabled && !prefs.monitoringPaused && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring
         } catch (_: Exception) {
             false
         }
-        cfgCacheForward = try {
+        val snapForward = try {
             prefs.notifForwardEnabled
         } catch (_: Exception) {
             true
         }
-        cfgCacheConfigured = try {
+        val snapConfigured = try {
             prefs.isConfigured()
         } catch (_: Exception) {
             false
@@ -473,6 +479,9 @@ class NotificationForwarderService : NotificationListenerService() {
         // belum terisi agar ensureCfgCache berikutnya
         // me-refresh ulang dari prefs terbaru.
         if (cfgCacheGen == genAwal) {
+            cfgCacheEnabled = snapEnabled
+            cfgCacheForward = snapForward
+            cfgCacheConfigured = snapConfigured
             cfgCacheAt = now
             cfgCacheFilled = true
         }

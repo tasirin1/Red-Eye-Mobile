@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cache konfigurasi penerus notifikasi kini dibangun utuh dulu baru diterbitkan sekaligus: satu notifikasi tidak lagi dinilai berdasar campuran konfigurasi lama-baru yang tak pernah utuh.
+
 - Penanda percobaan sambung-ulang akses notifikasi kini atomik: lepas-sambung beruntun bersamaan tidak lagi bisa mengantre notifikasi terputus dua kali atau menggeser irama sambung-ulang.
 
 - Perlindungan anti-kiriman-ganda kini berlaku struktural di semua klien Telegram termasuk klien poll: ulangan koneksi senyap OkHttp dimatikan di mana-mana, kegagalan poll ditangani putaran poll aplikasi sendiri.
