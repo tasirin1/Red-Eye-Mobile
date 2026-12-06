@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penilaian mode aman kini menjepit cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun.
+
 - Pemotongan tumpukan laporan crash kini selalu jatuh di batas antar-laporan: gabungan yang terkirim tidak lagi terpenggal di tengah markup HTML dan ditolak Telegram.
 
 - Penyimpanan laporan crash kini menangkap juga kegagalan kelas Error (mis. kehabisan memori saat menyusun laporan) dan mencoba laporan minimal: crash terberat tidak lagi hilang tanpa laporan sama sekali.
