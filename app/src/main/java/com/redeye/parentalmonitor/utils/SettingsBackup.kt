@@ -57,11 +57,17 @@ object SettingsBackup {
     }
 
     fun import(blob: String, pin: String): BackupData {
-        require(pin.length >= MIN_PIN_LEGACY)
         val raw = blob.trim()
         require(raw.length <= MAX_BLOB_CHARS)
         val legacy = raw.startsWith(MAGIC_LEGACY)
         require(legacy || raw.startsWith(MAGIC))
+        // Batas PIN mengikuti formatnya (issue #2187):
+        // batas warisan 4 aksara dulu berlaku juga untuk
+        // blob modern, jadi blob REDEYE2: buatan eksternal
+        // ber-PIN 4-9 aksara diterima — jaminan kekuatan
+        // PIN format modern (10) kini ditegakkan di impor
+        // juga, bukan hanya di ekspor.
+        require(pin.length >= if (legacy) MIN_PIN_LEGACY else MIN_PIN)
         val body = if (legacy) raw.removePrefix(MAGIC_LEGACY) else raw.removePrefix(MAGIC)
         val all = android.util.Base64.decode(body, android.util.Base64.DEFAULT)
         require(all.size > 16 + 12 + 16)
