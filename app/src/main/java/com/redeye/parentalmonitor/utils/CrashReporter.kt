@@ -516,7 +516,23 @@ object CrashReporter {
             // PIN akses, jadi pesan pengecualian jalur
             // restore bisa membawa rahasia pemulihan apa
             // adanya ke laporan.
-            arrayOf(prefs.botToken, prefs.chatId, prefs.accessPin, prefs.peekRestoreCodeSecret())
+            // Daftar diperluas (issue #2252): kode pairing
+            // 6 digit, owner user ID, dan chat ID migrasi
+            // (diektrak dari teks laporan — pra-adopsi ia
+            // hanya hidup di sana, bukan di prefs; pasca-
+            // adopsi ia sama dengan chatId). Owner ID 0
+            // (belum login) sengaja dikosongkan: "0" sebagai
+            // rahasia akan menutupi setiap angka 0 di laporan.
+            val ownerId = prefs.ownerUserId
+            arrayOf(
+                prefs.botToken,
+                prefs.chatId,
+                prefs.accessPin,
+                prefs.peekRestoreCodeSecret(),
+                prefs.peekOwnerPairCode(),
+                if (ownerId != 0L) ownerId.toString() else "",
+                NetworkUtils.extractMigratedChatIdForRedaction(raw) ?: ""
+            )
         } catch (_: Exception) {
             emptyArray()
         }

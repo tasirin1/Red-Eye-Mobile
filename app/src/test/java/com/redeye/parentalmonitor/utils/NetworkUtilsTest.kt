@@ -83,4 +83,35 @@ class NetworkUtilsTest {
         assertNull(NetworkUtils.extractMigratedChatId(""))
         assertNull(NetworkUtils.extractMigratedChatId("{\"ok\":false}"))
     }
+
+    @Test
+    fun migrasiChatIdUntukRedaksiDariTeksLaporan() {
+        // Audit 2252: laporan crash bukan badan JSON utuh,
+        // jadi ekstraktor adopsi (JSON terstruktur) tak bisa
+        // dipakai — yang redaksi butuhkan hanya nilai ID-nya
+        // dari teks pengecualian yang membawanya.
+        assertEquals(
+            "-1001234567890",
+            NetworkUtils.extractMigratedChatIdForRedaction(
+                "java.lang.RuntimeException: {\"ok\":false,\"parameters\":{\"migrate_to_chat_id\":-1001234567890}}"
+            )
+        )
+        assertEquals(
+            "-1001234567890",
+            NetworkUtils.extractMigratedChatIdForRedaction("laporan\n\"migrate_to_chat_id\" : -1001234567890\nakhir")
+        )
+    }
+
+    @Test
+    fun migrasiChatIdUntukRedaksiMenolakBukanId() {
+        // Kunci tanpa kutip, nilai terlalu pendek, dan
+        // teks kosong bukan ID migrasi — jangan samarkan
+        // angka sembarang di laporan.
+        assertNull(NetworkUtils.extractMigratedChatIdForRedaction("error migrate_to_chat_id: -1001234567890 di tengah"))
+        assertNull(NetworkUtils.extractMigratedChatIdForRedaction("{\"parameters\":{\"migrate_to_chat_id\":777}}"))
+        assertNull(NetworkUtils.extractMigratedChatIdForRedaction("{\"parameters\":{\"migrate_to_chat_id\":0}}"))
+        assertNull(NetworkUtils.extractMigratedChatIdForRedaction(null))
+        assertNull(NetworkUtils.extractMigratedChatIdForRedaction(""))
+        assertNull(NetworkUtils.extractMigratedChatIdForRedaction("laporan biasa tanpa kunci migrasi"))
+    }
 }

@@ -214,6 +214,24 @@ object NetworkUtils {
         }
     }
 
+    // Hanya untuk REDAKSI laporan crash (issue #2252):
+    // ID migrasi yang terbawa teks laporan (bukan badan
+    // JSON utuh) tetap harus disamarkan, padahal tak ada
+    // nilai tersimpan yang bisa diserahkan ke Redact —
+    // pasca-adopsi ia memang sama dengan chatId, tapi
+    // pra-adopsi ia hanya hidup di teks pengecualian.
+    // JANGAN dipakai untuk adopsi: aturannya tetap
+    // extractMigratedChatId di atas (issue #2243) — yang
+    // disamarkan di sini paling buruk menutupi satu angka
+    // di laporan, sementara yang diadopsi dari regex bisa
+    // menulis ulang Chat ID owner secara permanen.
+    private val MIGRATE_ID_REDACT_REGEX = Regex("\"migrate_to_chat_id\"\\s*:\\s*(-?\\d{9,})")
+
+    fun extractMigratedChatIdForRedaction(text: String?): String? {
+        if (text.isNullOrEmpty()) return null
+        return MIGRATE_ID_REDACT_REGEX.find(text)?.groupValues?.getOrNull(1)
+    }
+
     // Penutup badan error bersama (issue #1657): tiga
     // salinan identik sebelumnya hidup di
     // MonitoringService, SetupActivity, dan CrashReporter.

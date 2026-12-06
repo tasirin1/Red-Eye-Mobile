@@ -1362,6 +1362,20 @@ class PreferencesManager(context: Context) {
         return try { sharedPreferences.getString(KEY_RESTORE_SECRET, "") ?: "" } catch (_: Exception) { "" }
     }
 
+    // Baca-saja tanpa membuat (issue #2252, pola #2224):
+    // untuk redaksi laporan crash — kode pairing ikut
+    // disamarkan; ensure* tak boleh dipanggil dari jalur
+    // crash karena ia MEMBUAT kode baru bila belum ada.
+    // Masa berlaku sengaja tak diperiksa: kode yang sudah
+    // kedaluwarsa pun tetap sensitif di laporan (berlaku
+    // 24 jam dan pernah sah dipakai pairing).
+    fun peekOwnerPairCode(): String {
+        return try {
+            val cur = sharedPreferences.getString(KEY_OWNER_PAIR_CODE, "") ?: ""
+            if (cur.length == 6 && cur.all { it in '0'..'9' }) cur else ""
+        } catch (_: Exception) { "" }
+    }
+
     fun ensureRestoreCodeSecret(): String {
         // Gerbang mode volatile (issue #2249): jangan
         // membuat rahasia baru selama penyimpanan belum

@@ -30,6 +30,8 @@
 
 - Tiga situs log kini menyerahkan rahasia ke `Redact.token()` seperti `CrashReporter`: `Background.runCritical` (rahasia diambil dari `PreferencesManager.peekInstance()`, tanpa membuat baru) dan dua situs `MessageQueue` (gagal buka ulang antrean, gagal baca antrean) kini menutup token/chat/PIN/rahasia restore dalam pesan exception — sebelumnya fallback hanya menutup pola token Telegram dan chat ID, sehingga rahasia restore 64-hex, PIN, atau kode pairing yang terbawa pesan exception bisa tercatat plaintext di logcat.
 
+- Daftar redaksi laporan crash kini mencakup kode pairing 6 digit, owner user ID, dan chat ID migrasi: sebelumnya pesan exception yang memuat ketiganya terkirim utuh ke chat owner lewat `crash_pending.txt`. Kode pairing dibaca lewat `peekOwnerPairCode()` baru (baca-saja, tanpa membuat kode seperti `ensure*`); owner ID 0 (belum login) dikosongkan agar redaksi tidak menutupi setiap angka 0; chat ID migrasi diekstrak dari teks laporan itu sendiri (`extractMigratedChatIdForRedaction`, hanya untuk redaksi — adopsi tetap memakai JSON terstruktur seperti #2243).
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed
