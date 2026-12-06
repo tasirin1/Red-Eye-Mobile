@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penanda percobaan sambung-ulang akses notifikasi kini atomik: lepas-sambung beruntun bersamaan tidak lagi bisa mengantre notifikasi terputus dua kali atau menggeser irama sambung-ulang.
+
 - Perlindungan anti-kiriman-ganda kini berlaku struktural di semua klien Telegram termasuk klien poll: ulangan koneksi senyap OkHttp dimatikan di mana-mana, kegagalan poll ditangani putaran poll aplikasi sendiri.
 
 - Ekspor cadangan kini menolak owner negatif sejak awal, jadi tidak ada lagi berkas cadangan yang tampak sah tetapi pasti gagal saat diimpor di HP baru.

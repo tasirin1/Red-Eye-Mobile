@@ -162,8 +162,12 @@ class NotificationForwarderService : NotificationListenerService() {
     private var watchKeywordsRaw = ""
     @Volatile
     private var watchKeywordsList: List<String> = emptyList()
-    private var rebindAttempt = 0
-    private var rebindNoticeSent = false
+    // Atomik (issue #2194): diakses dari utas binder
+    // (onListenerConnected/Disconnected) dan main
+    // (runRebind) — cek-lalu-tulis telanjang bisa
+    // mengantre notifikasi terputus dua kali.
+    private val rebindAttempt = java.util.concurrent.atomic.AtomicInteger(0)
+    private val rebindNoticeSent = java.util.concurrent.atomic.AtomicBoolean(false)
     private val rebindHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val rebindRunnable = Runnable { runRebind() }
     private val lastReviveAt = java.util.concurrent.atomic.AtomicLong(0L)
@@ -1122,8 +1126,8 @@ class NotificationForwarderService : NotificationListenerService() {
     override fun onListenerConnected() {
         reviveMonitoringIfNeeded()
         try {
-            rebindAttempt = 0
-            rebindNoticeSent = false
+            rebindAttempt.set(0)
+            rebindNoticeSent.set(false)
             rebindHandler.removeCallbacks(rebindRunnable)
         } catch (_: Exception) {
         }
@@ -1164,13 +1168,12 @@ class NotificationForwarderService : NotificationListenerService() {
 
     private fun scheduleRebind() {
         try {
-            val exhausted = rebindAttempt >= REBIND_DELAYS_MS.size
-            val delayMs = REBIND_DELAYS_MS[rebindAttempt.coerceIn(0, REBIND_DELAYS_MS.size - 1)]
-            rebindAttempt++
+            val attemptNow = rebindAttempt.getAndIncrement()
+            val exhausted = attemptNow >= REBIND_DELAYS_MS.size
+            val delayMs = REBIND_DELAYS_MS[attemptNow.coerceIn(0, REBIND_DELAYS_MS.size - 1)]
             rebindHandler.removeCallbacks(rebindRunnable)
             rebindHandler.postDelayed(rebindRunnable, delayMs)
-            if (exhausted && !rebindNoticeSent) {
-                rebindNoticeSent = true
+            if (exhausted && rebindNoticeSent.compareAndSet(false, true)) {
                 scope.launch {
                     try {
                         queue().addMessage("⚠️ Akses notifikasi terputus dan belum pulih walau sudah dicoba berulang. Buka aplikasi → Setup → izinkan akses notifikasi, atau kirim /recover. Aplikasi tetap mencoba menyambung tiap 30 menit.", true)
