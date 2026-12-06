@@ -191,7 +191,13 @@ class BootRestartWorker(
             setForeground(getForegroundInfo())
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // Tercatat (issue #2211): kegagalan
+            // setForeground adalah petunjuk penyebab asli
+            // bila start layanan dari latar sesudahnya
+            // ditolak Android 14+ — dulu hilang tanpa log
+            // satu baris pun.
+            android.util.Log.w("BootRestartWorker", "setForeground gagal: ${e.message}")
         }
         MessageScheduler.scheduleWatchdog(appContext)
         if (!MonitoringService.tryClaimServiceStart()) {

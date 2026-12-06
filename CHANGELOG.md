@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan memasang status foreground pada pekerja penghidup kini tercatat: penyebab asli penolakan start dari latar di Android 14+ tidak lagi hilang tanpa jejak.
+
 - Pada perangkat yang belum selesai diatur, alarm penjaga yang terpasang saat boot kini langsung dibatalkan lagi: tidak ada alarm tak berguna yang tertinggal sampai pekerja kebetulan berjalan.
 
 - Isi SMS flash kini diurai langsung saat siaran diterima, bukan belakangan dari Intent yang sama: di HP yang mendaur Intent siaran lebih awal, SMS flash tidak lagi hilang tanpa jejak.
