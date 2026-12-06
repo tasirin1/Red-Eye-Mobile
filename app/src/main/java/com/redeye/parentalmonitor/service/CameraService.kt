@@ -457,6 +457,17 @@ class CameraService(private val context: Context) {
                         synchronized(captureLock) {
                             if (done.get() || sessionSeq.get() != mySeq) {
                                 try { camera.close() } catch (_: Exception) { }
+                                // Medan yang menunjuk objek
+                                // milik ini dinullkan SEBELUM
+                                // release (issue #2202):
+                                // teardown/cleanup sesudahnya
+                                // menutup objek yang sama kedua
+                                // kalinya (release ganda
+                                // SurfaceTexture tak
+                                // terdokumentasi seragam antar-OEM).
+                                if (imageReader === ownedReader) imageReader = null
+                                if (meteringSurface === ownedSurface) meteringSurface = null
+                                if (meteringTexture === dummyTexture) meteringTexture = null
                                 releaseOwned()
                                 superseded = true
                             } else {
