@@ -156,7 +156,10 @@ object NetworkUtils {
             val age = blockAgeMs(prefs.credentialErrorAt, prefs.credentialErrorElapsed, System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
             age >= 0L && age < 30 * 60_000L
         } catch (_: Exception) {
-            false
+            // Audit 2256: fail-closed — bila baca prefs
+            // melempar, anggap blokir masih berlaku agar
+            // kirim dengan kredensial mati tidak diteruskan.
+            true
         }
     }
 
@@ -168,7 +171,10 @@ object NetworkUtils {
             val age = blockAgeMs(prefs.credentialErrorAt, prefs.credentialErrorElapsed, System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
             age >= 0L && age < window
         } catch (_: Exception) {
-            false
+            // Audit 2256: fail-closed — bila baca prefs
+            // melempar, anggap blokir masih berlaku agar
+            // polling dengan kredensial mati tidak diteruskan.
+            true
         }
     }
 

@@ -34,6 +34,8 @@
 
 - Adopsi Chat ID owner yang tersinkron kini membersihkan catatan restore terkonfirmasi (`restore_confirmed_json`/`_deadline`): sebelumnya restore yang sudah dikonfirmasi pemilik bisa diterapkan sesudah grup bermigrasi ke supergrup dan mengembalikan chat ID lama yang sudah mati, sehingga laporan monitoring hilang senyap ke chat mati.
 
+- Gerbang blokir kredensial kini fail-closed bila baca prefs melempar: `isAuthBlocked()`/`isPollBlocked()` sebelumnya mengembalikan `false` saat pembacaan `credentialError` gagal, sehingga blokir 401/403 dianggap tidak ada dan pengiriman diteruskan dengan kredensial mati (request gagal berulang, risiko rate-limit 429); kini kegagalan baca dianggap blokir masih berlaku.
+
 - Penghapusan selama mode volatile kini tetap berlaku sesudah upgrade ke persisten: `MemoryPrefs` mencatat kunci yang di-`remove()` (dan `clear()`), dan `upgradeToPersistent()` membuang kunci-kunci itu dari gabungan — sebelumnya rahasia restore yang dihapus saat KeyStore gagal bangkit lagi dari store terenkripsi lama begitu KeyStore pulih. Kunci yang tak pernah disentuh selama volatile tetap selamat dari store lama, jadi tradeoff #942 (kehilangan penghapusan lebih aman daripada kehilangan kredensial) tetap berlaku: yang hilang hanyalah penghapusan yang memang diminta; tulis ulang sesudah hapus membatalkan penghapusan itu.
 
 ## [1.6.715] - 2026-12-06
