@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penggusuran daftar foto tertahan kini berhenti bila semua entri lama adalah raw: entri raw tidak lagi terbuang diam-diam melanggar invarian berkasnya sendiri.
+
 - Sisa salinan migrasi media yang yatim karena proses mati di tengah penyalinan kini disapu pada migrasi berikutnya: tidak ada lagi sampah berkas permanen yang tak ditengok siapa pun.
 
 - Pemulihan volume dering dari simpanan lama kini berplafon umur mutlak 7 hari di semua klausul: simpanan berhari-hari tidak lagi menimpa volume alarm yang sengaja dinaikkan pemilik.
