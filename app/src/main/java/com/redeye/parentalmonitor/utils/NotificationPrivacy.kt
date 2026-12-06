@@ -21,7 +21,10 @@ object NotificationPrivacy {
     // jam "12:30"/tanggal "12/05/2026" di dalam notifikasi
     // konteks-OTP ikut tertopeng (arah aman privasi).
     private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,./:_-]*\\d){3,}(?![ ,./:_-]*\\d)")
-    private val CODE_TOKENS = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{4,16}(?![\\p{L}\\p{N}])")
+    // Batas atas diperlonggar ke 64 (issue #2229):
+    // {4,16} lama meloloskan token campuran 17+ aksara
+    // UTUH karena lookahead melarang kecocokan parsial.
+    private val CODE_TOKENS = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{4,64}(?![\\p{L}\\p{N}])")
     // Kode alfanumerik bergrup-strip (AB-12-CD-34): potongan per grup terlalu
     // pendek untuk kedua pola di atas sehingga kode lolos utuh (issue #660).
     // Pemisah diperluas ke titik/garis-bawah/titik-dua/campuran (issue #694).
@@ -53,7 +56,14 @@ object NotificationPrivacy {
         val digitsMasked = DIGIT_GROUPS.replace(groupedMasked, MASK_TOKEN)
         return CODE_TOKENS.replace(digitsMasked) { match ->
             val token = match.value
-            if (token.any { it.isLetter() } && token.any { it.isDigit() }) MASK_TOKEN else token
+            // Campuran huruf+angka selalu ditopeng; kode
+            // HURUF-SAJA kini ikut (issue #2229) bila
+            // panjangnya khas kode verifikasi (6-8 aksara)
+            // — kata biasa bahasa terhindar lewat konteks
+            // OTP yang sudah menggerbang fungsi ini.
+            if (token.any { it.isLetter() } && token.any { it.isDigit() }) MASK_TOKEN
+            else if (token.length in 6..8 && token.all { it.isLetter() }) MASK_TOKEN
+            else token
         }
     }
 }
