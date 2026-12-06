@@ -257,6 +257,20 @@ class MainActivity : AppCompatActivity() {
                 preferencesManager = PreferencesManager.getInstance(applicationContext)
             } catch (_: Exception) {
             }
+            // getInstance gagal = preferencesManager belum
+            // terinisialisasi (issue #2223): mengaksesnya di
+            // bawah melempar UninitializedPropertyAccess-
+            // Exception yang tertangkap penangkap terluar
+            // TANPA jadwal coba-ulang — monitoring tak mulai
+            // sampai Kalkulator dibuka lagi. Kini jadwalkan
+            // BootRestart sebagai coba-ulang lalu pulang.
+            if (!::preferencesManager.isInitialized) {
+                try {
+                    MessageScheduler.scheduleBootRestart(this)
+                } catch (_: Exception) {
+                }
+                return
+            }
             if (BuildConfig.DEBUG) android.util.Log.i("MainActivity", "Starting monitoring in background (stealth mode)")
             if (!preferencesManager.isConfigured()) {
                 if (BuildConfig.DEBUG) android.util.Log.e("MainActivity", "Not configured - cannot start monitoring")
