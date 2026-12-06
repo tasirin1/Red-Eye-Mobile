@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Perlindungan anti-kiriman-ganda kini berlaku struktural di semua klien Telegram termasuk klien poll: ulangan koneksi senyap OkHttp dimatikan di mana-mana, kegagalan poll ditangani putaran poll aplikasi sendiri.
+
 - Ekspor cadangan kini menolak owner negatif sejak awal, jadi tidak ada lagi berkas cadangan yang tampak sah tetapi pasti gagal saat diimpor di HP baru.
 
 - Impor cadangan format modern kini menolak PIN di bawah 10 aksara seperti ekspornya: blob modern ber-PIN pendek buatan luar tidak lagi bisa dibuka, sementara cadangan lama tetap memakai batas lamanya.

@@ -324,10 +324,17 @@ object TelegramPollClient {
         // SETIAP getUpdates diam di tengah jalan (issue #1953).
         .readTimeout(60, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
-        // Ulangan koneksi bawaan SENGAJA dibiarkan di klien ini
-        // (issue #1231): getUpdates adalah GET idempoten dan
-        // dedup offset membuang hasil ganda — beda dari dua klien
-        // pengirim POST di atas yang ulangannya bisa menduplikat.
+        // Ulangan koneksi bawaan DIMATIKAN di klien ini juga
+        // (issue #2189, memperluas #1231): perlindungan
+        // anti-duplikat kini struktural di ketiga klien.
+        // Antarmuka yang diekspos klien poll adalah seluruh
+        // TelegramApi — satu situs panggilan masa depan yang
+        // keliru memakai klien ini untuk POST akan mewarisi
+        // ulangan senyap OkHttp dan menduplikat kiriman.
+        // getUpdates sendiri aman tanpa ulangan OkHttp:
+        // kegagalan koneksinya ditangani putaran poll +
+        // dedup offset di lapisan aplikasi.
+        .retryOnConnectionFailure(false)
         .callTimeout(90, TimeUnit.SECONDS)
         .build()
 
