@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.716] - 2026-12-07
+
 ### Fixed
 
 - Chat ID owner kini hanya diadopsi dari `parameters.migrate_to_chat_id` di JSON terstruktur Telegram: fallback regex atas badan error mentah (frasa `new chat id: N` atau kemunculan `migrate_to_chat_id` di luar objek `parameters`) dihapus, karena satu badan error bisa menulis ulang Chat ID owner secara permanen ke chat penyerang. Migrasi grup→supergrup yang sah tetap jalan (Telegram selalu mengirim ID itu di `parameters`).
