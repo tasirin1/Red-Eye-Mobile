@@ -5572,7 +5572,18 @@ class MonitoringService : Service() {
             // sudah lewat/gagal) — bersihkan dan lanjut mulai
             // sesi baru, jangan menolak selamanya.
             if (SystemClock.elapsedRealtime() - current.at > RESTORE_TTL_MS) {
-                pendingRestore = null
+                // Catatan persisten ikut dibersihkan di bawah
+                // restoreLock (issue #2146, pola #1547/#1743):
+                // tanpa ini pemeriksa startup bisa menerapkan
+                // restore zombi ini pada start berikutnya.
+                synchronized(restoreLock) {
+                    if (pendingRestore === current) pendingRestore = null
+                    try {
+                        preferencesManager.restoreConfirmedJson = ""
+                        preferencesManager.restoreConfirmedDeadline = 0L
+                    } catch (_: Exception) {
+                    }
+                }
             } else {
                 sendToTelegram("⏳ Restore sedang menunggu konfirmasi 60 detik. Kirim /restore batal untuk membatalkan.")
                 return

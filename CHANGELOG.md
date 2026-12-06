@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pembersihan sesi restore kedaluwarsa kini ikut menghapus catatan persistennya: restore lama yang sudah dinyatakan zombi tidak lagi bisa bangkit dan teraplikasi pada start berikutnya.
+
 - Penggantian loop polling perintah kini atomik: dua pemanggilan bersamaan tidak lagi bisa menyalakan dua loop polling yang memperebutkan getUpdates bot yang sama (konflik 409 dan proses update ganda).
 
 - Tombol menu Jalankan kini menolak penekan yang bukan pemilik secara eksplisit, sama seperti semua tombol menu lain — tidak lagi hanya bersandar pada gerbang awal yang bersyarat.
