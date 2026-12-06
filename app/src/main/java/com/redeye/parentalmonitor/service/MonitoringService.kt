@@ -2772,7 +2772,13 @@ class MonitoringService : Service() {
             return true
         }
         val token = try { preferencesManager.botToken } catch (_: Exception) { "" }
-        if (messageId > 0L) kirimanTertunda.add { deleteIncomingMessage(senderId, messageId, token) }
+        if (messageId > 0L) kirimanTertunda.add {
+            // Hasil hapus diperiksa seperti jalur restore (issue #2140):
+            // dulu nilai kembali dibuang, sehingga PIN tertinggal di chat
+            // tanpa peringatan bila penghapusan gagal.
+            val terhapus = try { deleteIncomingMessage(senderId, messageId, token) } catch (_: Exception) { false }
+            if (!terhapus) sendDirect(senderId, "⚠️ Pesan /login tidak bisa dihapus otomatis dari chat — hapus manual pesan berisi PIN barusan demi keamanan.")
+        }
         val now = SystemClock.elapsedRealtime()
         // Kunci PERSISTEN dinilai lebih dulu (issue #1251): restart
         // proses mengosongkan peta memori di bawah, tetapi kunci

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan menghapus pesan `/login` kini diperingatkan ke pemilik, menyamai jalur restore: dulu hasil penghapusan dibuang sehingga PIN bisa tertinggal di riwayat chat tanpa pemberitahuan apa pun bila panggilan hapus gagal.
+
 - Masking kode kini juga terpicu oleh pola kode (grup digit), bukan hanya kata kunci OTP: SMS/notifikasi bank berisi kode tanpa kata kunci (mis. "Transfer berhasil, ref 123456") tidak lagi terkirim utuh ke Telegram. Konsekuensi yang diterima: angka mirip kode di pesan biasa ikut tertopeng.
 
 - `PRIVACY.md` kini menjelaskan fungsi penuh layanan aksesibilitas (pelacakan pemakaian/sesi, proteksi tamper, kata pantau, dan alert aplikasi dibuka termasuk malam hari), bukan lagi "hanya mengambil screenshot": persetujuan pengguna kini didasarkan pada gambaran yang benar.
