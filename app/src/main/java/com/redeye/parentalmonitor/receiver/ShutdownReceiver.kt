@@ -34,8 +34,14 @@ class ShutdownReceiver : BroadcastReceiver() {
         try {
             val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
             if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
-                com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext)
+                // Audit 2239: nilai kembali addMessage dulu
+                // diabaikan — bila persist antrean gagal,
+                // alert perangkat-mati hilang tanpa log.
+                val masukAntrean = com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext)
                     .addMessage(susunPesan(appContext, prefs), true)
+                if (!masukAntrean) {
+                    android.util.Log.w("ShutdownReceiver", "Alert perangkat-mati hilang: antrean gagal persist")
+                }
                 com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
             }
         } catch (_: Exception) {

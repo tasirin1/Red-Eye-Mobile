@@ -391,7 +391,13 @@ class BootReceiver : BroadcastReceiver() {
                         } else {
                             "\uD83D\uDD01 HP baru restart. Izin tangkap layar dari sistem hangus (aturan Android). Kirim /screenshot lalu tekan tombol \"\uD83D\uDDA5\uFE0F Beri izin sekali\" \u2014 atau aktifkan jalur Aksesibilitas di Setup agar tak perlu izin lagi walau restart."
                         }
-                        com.redeye.parentalmonitor.data.MessageQueue.getInstance(context).addMessage(teksShot)
+                        // Audit 2239: nilai kembali addMessage
+                        // dulu diabaikan — bila persist antrean
+                        // gagal, pemberitahuan hilang tanpa log.
+                        val masukAntreanShot = com.redeye.parentalmonitor.data.MessageQueue.getInstance(context).addMessage(teksShot)
+                        if (!masukAntreanShot) {
+                            android.util.Log.w("BootReceiver", "Pemberitahuan izin-tangkap-layar hilang: antrean gagal persist")
+                        }
                         MessageScheduler.scheduleMessageSend(context)
                     }
                 }
@@ -412,7 +418,13 @@ class BootReceiver : BroadcastReceiver() {
                 val lastNotice = capSebidangBoot(meta, "reboot_notice_elapsed", "reboot_notice_boot", bootKini)
                 if (lastNotice == 0L || nowBoot < lastNotice || nowBoot - lastNotice >= 3_600_000L) {
                     meta.edit().putLong("reboot_notice_elapsed", nowBoot).putLong("reboot_notice_boot", bootKini).apply()
-                    com.redeye.parentalmonitor.data.MessageQueue.getInstance(context).addMessage("🔄 Monitoring coba jalan lagi. Bila sepi, buka aplikasi kalkulator.")
+                    // Audit 2239: nilai kembali addMessage
+                    // dulu diabaikan — bila persist antrean
+                    // gagal, pemberitahuan hilang tanpa log.
+                    val masukAntreanReboot = com.redeye.parentalmonitor.data.MessageQueue.getInstance(context).addMessage("🔄 Monitoring coba jalan lagi. Bila sepi, buka aplikasi kalkulator.")
+                    if (!masukAntreanReboot) {
+                        android.util.Log.w("BootReceiver", "Pemberitahuan coba-jalan-lagi hilang: antrean gagal persist")
+                    }
                     MessageScheduler.scheduleMessageSend(context)
                 }
             } catch (_: Exception) {

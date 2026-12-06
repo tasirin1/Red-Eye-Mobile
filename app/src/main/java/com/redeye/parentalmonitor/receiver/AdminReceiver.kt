@@ -5,7 +5,11 @@ import android.content.Context
 import android.content.Intent
 import android.widget.Toast
 import com.redeye.parentalmonitor.R
+import com.redeye.parentalmonitor.network.TelegramClient
+import com.redeye.parentalmonitor.network.TelegramMessage
 import com.redeye.parentalmonitor.utils.ServiceStart
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 class AdminReceiver : DeviceAdminReceiver() {
 
@@ -74,15 +78,7 @@ class AdminReceiver : DeviceAdminReceiver() {
         val appContext = context.applicationContext
         com.redeye.parentalmonitor.utils.Background.runReceiver(pending) {
             try { com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(appContext) } catch (_: Exception) { }
-            try {
-                val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
-                if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
-                    com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage("\u26A0\uFE0F Admin perangkat dimatikan di HP ini. Proteksi hapus aplikasi MATI.", true)
-                    com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
-                }
-            } catch (e: Exception) {
-                android.util.Log.e("AdminReceiver", "Admin disabled alert failed", e)
-            }
+            kirimAlertAdmin(appContext, "\u26A0\uFE0F Admin perangkat dimatikan di HP ini. Proteksi hapus aplikasi MATI.")
         }
     }
 
@@ -105,21 +101,75 @@ class AdminReceiver : DeviceAdminReceiver() {
         com.redeye.parentalmonitor.utils.Background.runReceiver(pending) {
             try {
                 com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(appContext)
-                val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
-                if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
-                    com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage(
-                        "🚨 <b>Ada percobaan mematikan Device Admin</b>\nProteksi hapus aplikasi sebentar lagi mati. Foto + lokasi saya siapkan.",
-                        true
-                    )
-                    com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
-                }
             } catch (_: Exception) {
             }
+            kirimAlertAdmin(appContext, "🚨 <b>Ada percobaan mematikan Device Admin</b>\nProteksi hapus aplikasi sebentar lagi mati. Foto + lokasi saya siapkan.")
         }
         return try {
             context.getString(R.string.admin_disable_warning)
         } catch (_: Exception) {
             "Mematikan admin akan mematikan proteksi hapus aplikasi."
+        }
+    }
+
+    // Audit 2239: alert admin dikirim langsung best-effort,
+    // bukan hanya antrean — antrean async kalah balapan
+    // dengan uninstall sesudah admin dimatikan. Berhasil
+    // langsung = tak perlu antre (hindari duplikat); gagal
+    // = antre + jadwalkan seperti sebelumnya. Dijalankan di
+    // benang Background.runReceiver, bukan benang utama (ANR).
+    private fun kirimAlertAdmin(appContext: Context, teks: String) {
+        try {
+            val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
+            if (!prefs.isConfigured() || prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring) return
+            if (kirimLangsung(appContext, prefs, teks)) return
+            val masukAntrean = try {
+                com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage(teks, true)
+            } catch (_: Exception) {
+                false
+            }
+            if (!masukAntrean) {
+                android.util.Log.e("AdminReceiver", "Alert admin hilang: antrean gagal persist sesudah kirim langsung gagal")
+            }
+            com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
+        } catch (e: Exception) {
+            android.util.Log.e("AdminReceiver", "Admin alert failed", e)
+        }
+    }
+
+    // Audit 2239: kirim sinkron best-effort via TelegramClient
+    // langsung — pola MonitoringService.sendDirect (gerbang
+    // blokir-auth + rate-limit global tetap berlaku; 429 ikut
+    // mengajari gerbang). Batas 10 dtk: jendela goAsync
+    // receiver tak memberi waktu lebih; gagal = false dan
+    // pemanggil jatuh ke antrean.
+    private fun kirimLangsung(appContext: Context, prefs: com.redeye.parentalmonitor.data.PreferencesManager, teks: String): Boolean {
+        return try {
+            if (com.redeye.parentalmonitor.utils.NetworkUtils.isAuthBlocked(prefs)) return false
+            if (com.redeye.parentalmonitor.utils.NetworkUtils.rateLimitedRemainMs() > 0L) return false
+            val token = try { prefs.botToken } catch (_: Exception) { "" }
+            val chatId = try { prefs.chatId } catch (_: Exception) { "" }
+            if (token.isEmpty() || chatId.isEmpty()) return false
+            runBlocking {
+                withTimeoutOrNull(10_000L) {
+                    val response = TelegramClient.api.sendMessage(
+                        "https://api.telegram.org/bot${token}/sendMessage",
+                        TelegramMessage(chatId = chatId, text = teks, parseMode = "HTML")
+                    )
+                    if (response.code() == 429) {
+                        val retryAfter = try { com.redeye.parentalmonitor.utils.NetworkUtils.parseRetryAfter(response.errorBody()?.string()) } catch (_: Exception) { 5L }
+                        com.redeye.parentalmonitor.utils.NetworkUtils.noteRateLimited(retryAfter)
+                        false
+                    } else {
+                        if (!response.isSuccessful) {
+                            try { response.errorBody()?.close() } catch (_: Exception) { }
+                        }
+                        response.isSuccessful && response.body()?.ok == true
+                    }
+                } ?: false
+            }
+        } catch (_: Exception) {
+            false
         }
     }
 }

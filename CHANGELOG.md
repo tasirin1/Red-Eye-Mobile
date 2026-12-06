@@ -4,6 +4,8 @@
 
 - Kredensial Telegram yang mati kini memunculkan pengingat lokal di HP (sekali per 6 jam, teks samaran yang sama dengan pengingat auth layanan) saat pertama terdeteksi dan selama blokir auth berulang, dan pengingat itu dibatalkan otomatis begitu kirim sukses lagi; laporan drop/kedaluwarsa antrean kini tetap berjalan walau auth gagal, bukan terhenti sebelum `reportDrops`.
 
+- Alert matinya Device Admin kini dicoba kirim langsung (HTTP sinkron best-effort, batas 10 detik, di benang receiver — bukan benang utama) sebelum jatuh ke antrean, supaya tak kalah balapan dengan uninstall; bila kirim langsung berhasil, pesan tak lagi diantrekan (hindari duplikat). Nilai kembali `addMessage()` kini dicek di `AdminReceiver`, `ShutdownReceiver`, dan `BootReceiver` — kegagalan persist antrean dicatat ke log, bukan hilang senyap.
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed
