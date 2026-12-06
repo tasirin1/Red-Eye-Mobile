@@ -200,6 +200,15 @@ object CrashReporter {
             val cap = MAX_CHARS * 2 + 16
             var start = if (merged.length > cap) merged.length - cap else 0
             if (start > 0 && start < merged.length && Character.isLowSurrogate(merged[start]) && Character.isHighSurrogate(merged[start - 1])) start += 1
+            // Potong di BATAS laporan (issue #2226): titik
+            // potong mentah bisa jatuh di tengah tag/entitas
+            // HTML laporan lama sehingga gabungan ditolak
+            // Telegram (400). Maju ke pemisah laporan
+            // berikutnya agar kepala selalu awal laporan utuh.
+            if (start > 0) {
+                val sep = merged.indexOf("\n---\n", start)
+                if (sep >= 0) start = sep + 5
+            }
             val combined = if (start > 0) merged.substring(start) else merged
             val elapsed0 = prevRaw.substringBefore('\n').toLongOrNull() ?: 0L
             val prefix = if (start > 0 || elapsed0 <= 0L) android.os.SystemClock.elapsedRealtime() else elapsed0

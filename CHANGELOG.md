@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pemotongan tumpukan laporan crash kini selalu jatuh di batas antar-laporan: gabungan yang terkirim tidak lagi terpenggal di tengah markup HTML dan ditolak Telegram.
+
 - Penyimpanan laporan crash kini menangkap juga kegagalan kelas Error (mis. kehabisan memori saat menyusun laporan) dan mencoba laporan minimal: crash terberat tidak lagi hilang tanpa laporan sama sekali.
 
 - Laporan crash kini juga menyamarkan rahasia kode pemulihan, bukan hanya token, chat, dan PIN akses: pesan galat jalur pemulihan tidak lagi bisa membawanya apa adanya.
