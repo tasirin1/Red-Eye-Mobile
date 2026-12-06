@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pencarian riwayat nomor kini menormalkan digit non-ASCII (mis. angka Arab-Indic) ke digit biasa sebelum mencari, jadi nomor yang diketik dengan digit Unicode tidak lagi dijawab tak ada riwayat secara menyesatkan.
+
 - Nomor pantauan kini dibatasi 7–20 digit seperti pencarian riwayat: nomor yang mustahil cocok dengan nomor nyata tidak lagi diterima dan diumumkan aktif sambil diam selamanya.
 
 - Kegagalan memindai daftar aplikasi tidak lagi menyamar sebagai Tak ditemukan: pindaian hanya dicoba sekali per perintah dan pemilik diberi tahu pindainya yang gagal, bukan disuruh menebak nama aplikasi.

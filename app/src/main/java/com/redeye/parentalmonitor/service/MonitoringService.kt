@@ -6507,7 +6507,18 @@ class MonitoringService : Service() {
             sendToTelegram("⚠️ Izin SMS/log panggilan hilang. Berikan di Setup.")
             return
         }
-        val digits = arg.filter { it.isDigit() }
+        // Digit dinormalkan ke ASCII (issue #2164):
+        // Char.isDigit() bersifat Unicode-wide, jadi digit
+        // Arab-Indic/Devanagari dulu lolos apa adanya ke
+        // kueri repository padahal nomor di log berformat
+        // ASCII — pencarian tak pernah cocok dan jawabannya
+        // "tak ada riwayat" yang menyesatkan.
+        val digits = buildString {
+            for (ch in arg) {
+                if (ch in '0'..'9') append(ch)
+                else if (ch.isDigit()) append('0' + ch.digitToInt())
+            }
+        }
         if (digits.length < 7 || digits.length > 20) {
             sendToTelegram("Cara pakai: /history &lt;nomor&gt; (7-20 digit)")
         } else {
