@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pembukaan ulang antrean sesudah reset penyimpanan kini menaikkan versi persist di dalam kunci yang sama dengan penulisan snapshot, seperti jalur bersihkan antrean — snapshot era lama yang sedang tertulis tidak lagi bisa membangkitkan antrean lama sesudah reset.
+
 - Kode pasangan lama yang tersimpan tanpa cap waktu kini dicap pada pembacaan pertama, sehingga masa berlakunya tetap 24 jam — tidak lagi diterima selamanya.
 
 - PIN akses kini disimpan dengan commit() seperti semua kredensial lain: PIN baru tidak lagi bisa hilang dan PIN lama bangkit hanya karena aplikasi mati sebelum simpanan asinkron sempat tertulis.

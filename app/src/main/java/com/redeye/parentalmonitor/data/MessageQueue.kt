@@ -301,10 +301,14 @@ class MessageQueue private constructor(context: Context) {
             generationCounter.incrementAndGet()
             expiredPruneTerpersistRestore = 0L
             cached = null
-            synchronized(persistMutex) { lastWrittenJson = null; lastWrittenIds = null }
+            // Kenaikan versi di DALAM persistMutex (issue
+            // #2152, pola clearQueue): writeSnapshot memeriksa
+            // versi lalu commit di bawah mutex yang sama, jadi
+            // kenaikan di luar mutex bisa kalah lomba dengan
+            // commit snapshot era lama yang sedang terbang.
+            synchronized(persistMutex) { lastWrittenJson = null; lastWrittenIds = null; persistVersion++ }
             volatileQueue.clear()
             dropsDirty = false
-            persistVersion++
             pendingSnapshot = null
             persistDirty = false
             try {
