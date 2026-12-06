@@ -16,9 +16,19 @@ class InstantEventReceiver : BroadcastReceiver() {
         // bisa menumpuk pekerjaan tanpa batas. Bila penuh,
         // execute() melempar dan penangkap di onReceive
         // menyelesaikan goAsync sebagaimana mestinya.
+        // Tiga benang (issue #2158): satu benang membuat
+        // tugas ke-N mengantre di belakang refreshInstance
+        // (I/O prefs terenkripsi) tugas-tugas sebelumnya,
+        // sehingga pendingResult.finish()-nya bisa selesai
+        // jauh melewati jendela goAsync (±10 dtk) dan proses
+        // boleh dibunuh sebelum tugasnya jalan — peristiwa
+        // hilang senyap. Tugas-tugas ini independen (mulai
+        // layanan + jaring BootRestart; data berbasis kursor
+        // dan layanan menyerialkan sendiri), jadi paralel
+        // aman dan jendela antre menyusut besar.
         private val executor = java.util.concurrent.ThreadPoolExecutor(
-            1,
-            1,
+            3,
+            3,
             0L,
             java.util.concurrent.TimeUnit.MILLISECONDS,
             java.util.concurrent.ArrayBlockingQueue(32),

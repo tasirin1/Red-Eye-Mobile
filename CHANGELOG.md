@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penerima peristiwa SMS/panggilan kini memakai tiga benang pekerja: rentetan peristiwa tidak lagi mengantre panjang di belakang pembacaan setelan terenkripsi sampai melewati jendela siaran sistem, yang bisa membuat peristiwa hilang saat proses dibunuh.
+
 - Penghentian dan pelepasan perekam video kini terserialkan dalam satu kunci: timeout yang menyala di benang utama tidak lagi bisa melepaskan perekam di tengah penghentian terjadwal di benang latar.
 
 - Fitur penyambungan sesi aplikasi sesudah jendela selintas (lembar berbagi, panel sistem) hidup lagi: simpanan sesi asal tidak lagi terhapus oleh peristiwa yang memasangnya sendiri, jadi statistik waktu layar tidak terpecah dan hitungan dibuka tidak menggembung semu.
