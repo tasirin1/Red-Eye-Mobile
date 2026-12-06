@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Kredensial Telegram yang mati kini memunculkan pengingat lokal di HP (sekali per 6 jam, teks samaran yang sama dengan pengingat auth layanan) saat pertama terdeteksi dan selama blokir auth berulang, dan pengingat itu dibatalkan otomatis begitu kirim sukses lagi; laporan drop/kedaluwarsa antrean kini tetap berjalan walau auth gagal, bukan terhenti sebelum `reportDrops`.
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed

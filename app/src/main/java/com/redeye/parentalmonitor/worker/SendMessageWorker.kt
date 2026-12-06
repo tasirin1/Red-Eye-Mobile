@@ -1,8 +1,13 @@
 package com.redeye.parentalmonitor.worker
 
 import android.content.Context
+import android.content.Intent
+import android.os.Build
+import androidx.core.app.NotificationCompat
 import androidx.work.CoroutineWorker
 import androidx.work.WorkerParameters
+import com.redeye.parentalmonitor.ParentalMonitorApp
+import com.redeye.parentalmonitor.R
 import com.redeye.parentalmonitor.data.MessageQueue
 import com.redeye.parentalmonitor.data.PreferencesManager
 import com.redeye.parentalmonitor.network.TelegramClient
@@ -22,6 +27,23 @@ class SendMessageWorker(
 
         @Volatile
         private var lastSendOkNoteAt = 0L
+
+        // Audit 2237: slot notifikasi sama dengan
+        // MonitoringService.AUTH_NOTIF_ID — satu pengingat
+        // auth, bukan dua tumpuk; layanan membatalkannya
+        // saat kirim sukses (noteSendOk).
+        private const val CRED_DEAD_NOTIF_ID = 5
+        private const val CRED_DEAD_THROTTLE_MS = 6 * 60 * 60_000L
+
+        @Volatile
+        private var lastCredDeadElapsed = 0L
+
+        // Audit 2237: penanda pengingat terpajang (issue
+        // #1926) — nilai awal true, sisa proses sebelumnya
+        // bisa masih terpajang dan kirim sukses pertama
+        // wajib membersihkannya.
+        @Volatile
+        private var credDeadNotifPosted = true
 
         fun isRunning(): Boolean = activeRuns.get() > 0
     }
@@ -314,13 +336,23 @@ class SendMessageWorker(
         } catch (_: Exception) {
         }
 
-        handleAuthOrRate(authCode, rateLimitedSecs, failedIds, queueCleared, runToken, runChatId)?.let { return it }
+        // Audit 2237: laporan drop tetap jalan walau auth/
+        // rate-limit gagal — dulu handleAuthOrRate kembali
+        // duluan dan reportDrops tak pernah jalan selama
+        // kredensial mati. Hasil registrasi transient dari
+        // handleAuthOrRate diteruskan agar reportDrops tak
+        // mendaftarkannya dua kali (retryCount +1 per
+        // pendaftaran — anggaran retry hangus 2x).
+        val (authOrRateResult, alreadyRegistered) = handleAuthOrRate(authCode, rateLimitedSecs, failedIds, queueCleared, runToken, runChatId)
         val credsSameNow = credsSame(runToken, runChatId)
         if (sentIds.isNotEmpty() && credsSameNow) {
             preferencesManager.setCredentialErrorIfCredentialsMatch(runToken, runChatId, "", 0L)
         }
         val pausedAtTail = try { preferencesManager.monitoringPaused } catch (_: Exception) { false }
-        val transientMaxRetry = if (pausedAtTail) 0 else reportDrops(failedIds, rejectedIds, queueCleared, queue, runToken, runChatId)
+        val transientMaxRetry = if (pausedAtTail) 0 else reportDrops(failedIds, rejectedIds, queueCleared, queue, runToken, runChatId, alreadyRegistered)
+        if (authOrRateResult != null) {
+            return authOrRateResult
+        }
         if (messageQueue.getQueueSize() > 0) {
             if (!pausedMidLoop) {
                 try {
@@ -378,6 +410,11 @@ class SendMessageWorker(
             return Result.success()
         }
         if (NetworkUtils.isAuthBlocked(preferencesManager)) {
+            // Audit 2237: blokir auth berulang tetap
+            // memberi sinyal lokal (throttle 6 jam di
+            // dalam) — dulu run ini pulang senyap tiap
+            // 30 menit sampai antrean membusuk.
+            notifyCredentialDead()
             rescheduleIn30Min(false)
             return Result.success()
         }
@@ -418,6 +455,9 @@ class SendMessageWorker(
         }
     }
 
+    // Audit 2237: mengembalikan juga hasil pendaftaran
+    // transient agar pemanggil bisa meneruskannya ke
+    // reportDrops tanpa mendaftar dua kali.
     private fun handleAuthOrRate(
         authCode: Int,
         rateLimitedSecs: Long,
@@ -425,13 +465,15 @@ class SendMessageWorker(
         queueCleared: Boolean,
         runToken: String,
         runChatId: String
-    ): Result? {
+    ): Pair<Result?, Pair<List<String>, Int>?> {
+        var registered: Pair<List<String>, Int>? = null
         var authDropped = 0
         val sameCreds = credsSame(runToken, runChatId)
         if ((authCode != 0 || rateLimitedSecs > 0) && !queueCleared && failedIds.isNotEmpty() && sameCreds) {
             try {
                 if (NetworkUtils.isNetworkAvailable(applicationContext)) {
-                    authDropped = messageQueue.registerTransientFailures(failedIds).first.size
+                    registered = messageQueue.registerTransientFailures(failedIds)
+                    authDropped = registered.first.size
                 }
             } catch (_: Exception) {
             }
@@ -450,13 +492,18 @@ class SendMessageWorker(
                     notifyExhaustedDrops(authDropped)
                 }
                 MessageScheduler.scheduleMessageSend(applicationContext)
-                return Result.success()
+                return Pair(Result.success(), registered)
             }
             android.util.Log.e("SendMessageWorker", "Auth rejected ($authCode), keeping queued messages until credentials are fixed")
+            // Audit 2237: sinyal lokal pertama saat
+            // kredensial mati terdeteksi — dulu hanya
+            // Log.e dan flag yang baru terlihat bila
+            // owner membuka Setup di HP anak.
+            notifyCredentialDead()
             if (authDropped > 0 && !queueCleared && sameCreds) {
                 notifyExhaustedDrops(authDropped)
             }
-            return Result.success()
+            return Pair(Result.success(), registered)
         }
 
         if (rateLimitedSecs > 0) {
@@ -468,9 +515,70 @@ class SendMessageWorker(
             if (authDropped > 0 && !queueCleared && sameCreds) {
                 notifyExhaustedDrops(authDropped)
             }
-            return Result.success()
+            return Pair(Result.success(), registered)
         }
-        return null
+        return Pair(null, registered)
+    }
+
+    // Audit 2237: pengingat lokal saat kredensial Telegram
+    // mati — pola BootRestartWorker.postSetupReminder, teks
+    // samaran yang sama dengan pengingat auth
+    // MonitoringService (judul/teks tak menyebut bot/token,
+    // issue #741/#1412), throttle 6 jam seperti di sana.
+    // Hanya bila ada pesan tertahan: antrean kosong tak
+    // butuh sinyal. Dibatalkan layanan saat kirim sukses
+    // (MonitoringService.noteSendOk, issue #1556).
+    private fun notifyCredentialDead() {
+        try {
+            if (messageQueue.getQueueSize() <= 0) return
+        } catch (_: Exception) {
+            return
+        }
+        val nowElapsed = android.os.SystemClock.elapsedRealtime()
+        val lastElapsed = lastCredDeadElapsed
+        if (lastElapsed != 0L && nowElapsed - lastElapsed < CRED_DEAD_THROTTLE_MS) return
+        val nowWall = System.currentTimeMillis()
+        try {
+            val meta = applicationContext.getSharedPreferences(PreferencesManager.BOOT_META_PREFS_NAME, android.content.Context.MODE_PRIVATE)
+            val lastWall = meta.getLong("last_cred_dead_wall", 0L)
+            val sinceLast = nowWall - lastWall
+            if (lastWall != 0L && sinceLast > -CRED_DEAD_THROTTLE_MS && sinceLast < CRED_DEAD_THROTTLE_MS) return
+        } catch (_: Exception) {
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+                androidx.core.content.ContextCompat.checkSelfPermission(applicationContext, android.Manifest.permission.POST_NOTIFICATIONS) != android.content.pm.PackageManager.PERMISSION_GRANTED
+            ) return
+        } catch (_: Exception) {
+        }
+        try {
+            val tap = android.app.PendingIntent.getActivity(
+                applicationContext,
+                0,
+                Intent(applicationContext, com.redeye.parentalmonitor.ui.MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+                android.app.PendingIntent.FLAG_UPDATE_CURRENT or android.app.PendingIntent.FLAG_IMMUTABLE
+            )
+            val notification = NotificationCompat.Builder(applicationContext, ParentalMonitorApp.RESUME_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_notification)
+                .setContentTitle(applicationContext.getString(R.string.app_name))
+                .setContentText(applicationContext.getString(R.string.auth_reminder_text))
+                .setContentIntent(tap)
+                .setAutoCancel(true)
+                .build()
+            val manager = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            if (manager == null) {
+                android.util.Log.w("SendMessageWorker", "NotificationManager tak tersedia; pengingat kredensial dilewati")
+                return
+            }
+            manager.notify(CRED_DEAD_NOTIF_ID, notification)
+            credDeadNotifPosted = true
+            lastCredDeadElapsed = nowElapsed
+            try {
+                applicationContext.getSharedPreferences(PreferencesManager.BOOT_META_PREFS_NAME, android.content.Context.MODE_PRIVATE).edit().putLong("last_cred_dead_wall", nowWall).apply()
+            } catch (_: Exception) {
+            }
+        } catch (_: Exception) {
+        }
     }
 
     private suspend fun reportDrops(
@@ -479,7 +587,8 @@ class SendMessageWorker(
         queueCleared: Boolean,
         queue: List<com.redeye.parentalmonitor.data.models.QueuedMessage>,
         runToken: String,
-        runChatId: String
+        runChatId: String,
+        alreadyRegistered: Pair<List<String>, Int>? = null
     ): Int {
         var transientMaxRetry = 0
         val dropParts = mutableListOf<String>()
@@ -523,14 +632,21 @@ class SendMessageWorker(
             }
             if (online) {
                 try {
-                    val droppedT = messageQueue.registerTransientFailures(failedIds)
+                    // Audit 2237: pakai hasil pendaftaran
+                    // handleAuthOrRate bila ada — mendaftar
+                    // ulang membakar anggaran retry 2x, dan
+                    // noteExhaustedDrops-nya sudah dibayar
+                    // notifyExhaustedDrops di sana.
+                    val droppedT = alreadyRegistered ?: messageQueue.registerTransientFailures(failedIds)
                     val dropped = droppedT.first
                     transientMaxRetry = maxOf(transientMaxRetry, droppedT.second)
                     if (dropped.isNotEmpty() && sameCreds) {
                         android.util.Log.w("SendMessageWorker", "Dropped ${dropped.size} message(s) after max retries")
-                        try {
-                            messageQueue.noteExhaustedDrops(dropped.size.toLong())
-                        } catch (_: Exception) {
+                        if (alreadyRegistered == null) {
+                            try {
+                                messageQueue.noteExhaustedDrops(dropped.size.toLong())
+                            } catch (_: Exception) {
+                            }
                         }
                     }
                 } catch (_: Exception) {
@@ -1125,6 +1241,18 @@ class SendMessageWorker(
     }
 
     private fun noteSendOk() {
+        // Audit 2237: kirim sukses membuktikan kredensial
+        // hidup lagi — batalkan pengingat kredensial mati
+        // (semantik #1556 seperti
+        // MonitoringService.noteSendOk).
+        if (credDeadNotifPosted) {
+            try {
+                val managerNotif = applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+                managerNotif?.cancel(CRED_DEAD_NOTIF_ID)
+                credDeadNotifPosted = false
+            } catch (_: Exception) {
+            }
+        }
         val now = android.os.SystemClock.elapsedRealtime()
         if (now - lastSendOkNoteAt >= 30_000L) {
             lastSendOkNoteAt = now
