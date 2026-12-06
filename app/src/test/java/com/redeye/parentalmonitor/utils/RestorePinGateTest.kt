@@ -94,6 +94,29 @@ class RestorePinGateTest {
     }
 
     @Test
+    fun attemptKeyIsPbkdf2NotPlainSha256() {
+        // #2250: kunci percobaan bukan lagi SHA-256 polos
+        // tanpa garam. Vektor dibuktikan replikasi Python
+        // (hashlib) lebih dulu: garam = 16 byte pertama
+        // SHA-256("blobSama"), kunci = PBKDF2-HMAC-SHA256
+        // ("1234", garam, 100.000 iterasi, 32 byte).
+        // Satu kunci ~52 ms vs SHA-256 sekali jalan
+        // ~0,001 ms — ~50.000x lebih lambat per tebakan.
+        val pin = "1234"
+        val blob = "blobSama"
+        val md = java.security.MessageDigest.getInstance("SHA-256")
+        val lama = md.digest((blob + "\u0000" + pin).toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        val baru = RestorePinGate.attemptKey(blob, pin)
+        assertTrue(baru.isNotEmpty())
+        assertNotEquals(lama, baru)
+        assertEquals("5e5562b78c5ea0df9983df36f61ed68fed1cdc0e7ada557ba617087b6a3d1a4c", baru)
+        // Deterministik: tetap sama di panggilan berikut
+        // (dedup #873 bergantung padanya).
+        assertEquals(baru, RestorePinGate.attemptKey(blob, pin))
+    }
+
+    @Test
     fun identicalAttemptIsNotCountedTwice() {
         // #873: berkas rusak + PIN benar dicoba berulang kali tidak
         // boleh mengunci; hanya percobaan berbeda yang terhitung.

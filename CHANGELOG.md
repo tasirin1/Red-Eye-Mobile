@@ -26,6 +26,8 @@
 
 - Kode pairing dan rahasia restore tidak lagi dibuat selama penyimpanan masih volatile (KeyStore gagal): `ensureOwnerPairCode()`, `ensureRestoreCodeSecret()`, dan `rotateRestoreCodeSecret()` kini mencoba `upgradeToPersistent()` dulu seperti `saveCredentials()`, lalu gagal tertutup (`""`/`false`) bila penyimpanan tetap belum terenkripsi — rahasia plaintext tidak lagi hidup di memori proses lalu tergabung ke store terenkripsi saat upgrade. Pemanggil sudah menangani kegagalan itu (Setup menampilkan toast gagal, restore ketat menolak membuka sesi bila rotasi gagal). Bagian PIN akses pada temuan ini sudah tertutup oleh #2248: setter-nya menyimpan hash PBKDF2, bukan plaintext, jadi tidak digerbangi lagi.
 
+- Kunci percobaan restore (`restore_pin_last_key`) tidak lagi SHA-256 polos tanpa garam: kini PBKDF2-HMAC-SHA256 100.000 iterasi (pola #2248) dengan garam deterministik dari berkas (16 byte pertama SHA-256 isi blob), jadi PIN backup numerik tidak lagi bisa ditebak lewat hash cepat dari prefs terdekripsi — satu tebakan kini ~52 ms, ~50.000x lebih lambat dari SHA-256 sekali jalan. Garam harus deterministik agar percobaan (berkas, PIN) yang sama tetap dikenali sebagai duplikat (#873); format keluaran tetap hex 64 aksara, dan kunci lama (SHA-256) tak pernah sama dengan kunci baru sehingga percobaan pertama sesudah upgrade selalu terhitung (fail-closed).
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed

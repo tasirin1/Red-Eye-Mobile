@@ -40,6 +40,15 @@ object RestorePinGate {
         return if (next >= MAX_FAILURES) 0 to (now + LOCK_MS) else next to 0L
     }
 
+    // Biaya derivasi kunci percobaan (issue #2250):
+    // sama dengan hash PIN akses #2248 — 100 ribu
+    // iterasi PBKDF2, garam 16 byte. Probe independen
+    // (hashlib): satu kunci ~52 ms vs SHA-256 sekali
+    // jalan ~0,001 ms, jadi ~50.000x lebih lambat
+    // per tebakan.
+    private const val ATTEMPT_KEY_ITERATIONS = 100_000
+    private const val ATTEMPT_KEY_SALT_BYTES = 16
+
     // Kunci percobaan = pasangan (berkas, PIN) (issue #873): kegagalan
     // dekripsi tak bisa membedakan PIN salah dari berkas RUSAK —
     // keduanya gagal di tag AES-GCM yang sama. Menghitung percobaan
@@ -48,11 +57,38 @@ object RestorePinGate {
     // 15 menit). Percobaan identik tak membawa tebakan baru, jadi
     // hanya percobaan BERBEDA yang dihitung; tebakan PIN berbeda atas
     // berkas yang sama tetap terhitung satu per satu.
+    //
+    // Kunci percobaan BUKAN lagi SHA-256 polos tanpa garam
+    // (issue #2250): hash sekali jalan atas PIN backup
+    // numerik bisa di-brute-force offline dalam hitungan
+    // menit dari prefs terdekripsi (root/backup) — lalu
+    // PIN yang bocor membuka SEMUA blob cadangan pemilik.
+    // Kini PBKDF2-HMAC-SHA256 100.000 iterasi dengan garam
+    // deterministik dari berkas (16 byte pertama SHA-256
+    // isi blob): garam acak tak bisa dipakai karena kunci
+    // harus deterministik — percobaan (berkas, PIN) yang
+    // sama di proses/restart berbeda wajib menghasilkan
+    // kunci yang sama agar dedup #873 tetap jalan, dan
+    // tak ada tempat menyimpan garam per-berkas selain
+    // kunci terakhir ini sendiri. Garam yang terikat
+    // berkas membuat kunci berbeda antar-berkas walau
+    // PIN-nya sama, dan penyerang tetap membayar
+    // 100 ribu iterasi per tebakan per berkas. Format
+    // keluaran tetap hex 64 aksara seperti dulu, jadi
+    // perbandingan di registerFailure tak berubah;
+    // kunci lama (SHA-256) tak pernah sama dengan kunci
+    // baru, jadi percobaan pertama sesudah upgrade
+    // selalu terhitung — arah fail-closed yang aman
+    // (satu hitungan ekstra, bukan satu tebakan gratis).
     fun attemptKey(blob: String, pin: String): String {
         return try {
-            val md = java.security.MessageDigest.getInstance("SHA-256")
-            val digest = md.digest((blob + "\u0000" + pin).toByteArray(Charsets.UTF_8))
-            digest.joinToString("") { "%02x".format(it) }
+            val salt = java.security.MessageDigest.getInstance("SHA-256")
+                .digest(blob.toByteArray(Charsets.UTF_8)).copyOf(ATTEMPT_KEY_SALT_BYTES)
+            // Derivasi pabrik-dulu seperti AccessPin #2248
+            // (SettingsBackup.deriveKey jatuh ke PBKDF2
+            // tulisan tangan bila pabrik gagal).
+            val key = SettingsBackup.deriveKey(pin, salt, true, ATTEMPT_KEY_ITERATIONS).encoded
+            if (key == null || key.isEmpty()) "" else key.joinToString("") { "%02x".format(it) }
         } catch (_: Exception) {
             ""
         }
