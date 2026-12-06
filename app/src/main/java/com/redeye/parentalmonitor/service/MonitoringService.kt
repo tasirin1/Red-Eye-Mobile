@@ -7342,7 +7342,17 @@ class MonitoringService : Service() {
             } else {
                 try { preferencesManager.heartbeatHours = hours } catch (_: Exception) { }
                 try { preferencesManager.setHeartbeatAt(System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime()) } catch (_: Exception) { }
-                sendToTelegram(if (hours <= 0) "💚 Heartbeat dimatikan." else "💚 Heartbeat menyala: laporan tiap $hours jam.")
+                // Klaim sukses diverifikasi baca-balik (issue
+                // #2165): penulisan yang gagal dulu tetap
+                // dijawab "menyala" — ketiadaan heartbeat
+                // sesudahnya bisa salah dibaca sebagai HP
+                // mati/dicuri.
+                val tersimpan = try { preferencesManager.heartbeatHours } catch (_: Exception) { -1 }
+                if (tersimpan != hours) {
+                    sendToTelegram("⚠️ Setelan heartbeat gagal disimpan (penyimpanan bermasalah) — coba lagi.")
+                } else {
+                    sendToTelegram(if (hours <= 0) "💚 Heartbeat dimatikan." else "💚 Heartbeat menyala: laporan tiap $hours jam.")
+                }
             }
         }
     }

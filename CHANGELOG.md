@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Jawaban /heartbeat kini diverifikasi dengan membaca balik setelannya: bila simpanan gagal, pemilik diberi tahu setelannya gagal disimpan — bukan klaim menyala yang membuat ketiadaan laporan salah dibaca sebagai HP mati.
+
 - Pencarian riwayat nomor kini menormalkan digit non-ASCII (mis. angka Arab-Indic) ke digit biasa sebelum mencari, jadi nomor yang diketik dengan digit Unicode tidak lagi dijawab tak ada riwayat secara menyesatkan.
 
 - Nomor pantauan kini dibatasi 7–20 digit seperti pencarian riwayat: nomor yang mustahil cocok dengan nomor nyata tidak lagi diterima dan diumumkan aktif sambil diam selamanya.
