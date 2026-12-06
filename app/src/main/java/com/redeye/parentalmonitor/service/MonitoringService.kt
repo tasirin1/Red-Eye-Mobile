@@ -2480,6 +2480,12 @@ class MonitoringService : Service() {
     }
 
     private fun persistLoginBudget() {
+        // Di bawah loginPersistLock (issue #2182): potret
+        // anggaran ditulis dari peta in-memory yang berubah
+        // bersamaan; tanpa kunci yang sama dengan jalur
+        // kunci per-pengirim, potret lama bisa menimpa
+        // keadaan lebih baru dari jalur berbeda.
+        synchronized(loginPersistLock) {
         try {
             val wallNow = System.currentTimeMillis()
             val now = SystemClock.elapsedRealtime()
@@ -2498,6 +2504,7 @@ class MonitoringService : Service() {
                 .joinToString(";")
             preferencesManager.loginFailBudget = joined
         } catch (_: Exception) { }
+        }
     }
 
     // Satu kunci untuk semua baca-ubah-tulis simpanan kunci

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Potret anggaran gagal /login kini ditulis di bawah kunci yang sama dengan jalur kunci per-pengirim, jadi potret lama tidak bisa menimpa keadaan yang lebih baru.
+
 - Jeda menunggu kestabilan penyimpanan terenkripsi kini tidak lagi menahan kunci upgrade: penyimpanan kredensial dan pembukaan ulang penyimpanan tidak ikut membeku selama jeda itu.
 
 - Pencatatan lockout PIN/kode kini menilai hasil simpannya dan mencoba sekali lagi bila gagal tulis, agar kunci anti-tebakan tidak hanya hidup di ingatan lalu lenyap saat aplikasi mati.
