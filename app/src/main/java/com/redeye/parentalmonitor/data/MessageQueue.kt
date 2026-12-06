@@ -794,6 +794,37 @@ class MessageQueue private constructor(context: Context) {
         }
     }
 
+    // Kemajuan potongan + catatan tertolak dalam SATU
+    // kunci (issue #2185): dua penulisan terpisah menyisakan
+    // jendela mati-proses di antaranya — kemajuan terpersist
+    // melewati potongan tertolak sementara catatannya belum
+    // sempat ditulis, jadi angka tertolak di laporan kurang
+    // hitung permanen. Catatan hanya ditulis bila kemajuan
+    // sungguhan tersimpan (invarian #2057 tetap dijaga).
+    fun noteChunkProgressWithRejected(messageId: String, chunksSent: Int, rejectedBy: Long): Boolean {
+        if (chunksSent <= 0) return true
+        synchronized(lock) {
+            ensureRestored()
+            if (volatileOnly) {
+                val i = volatileQueue.indexOfFirst { it.id == messageId }
+                if (i < 0) return false
+                volatileQueue[i] = volatileQueue[i].copy(chunksSent = chunksSent)
+                if (rejectedBy > 0L) noteDropLocked(rejectedDrops, rejectedBy, true)
+                return true
+            }
+            val queue = readLocked().toMutableList()
+            if (volatileOnly) return false
+            val i = queue.indexOfFirst { it.id == messageId }
+            if (i < 0) return false
+            if (queue[i].chunksSent != chunksSent) {
+                queue[i] = queue[i].copy(chunksSent = chunksSent)
+                if (!persistWithRetriesLocked(queue)) return false
+            }
+            if (rejectedBy > 0L) noteDropLocked(rejectedDrops, rejectedBy, true)
+            return true
+        }
+    }
+
     fun registerTransientFailures(messageIds: Collection<String>): Pair<List<String>, Int> {
         return registerWithBudget(messageIds, MAX_TRANSIENT_RETRIES)
     }

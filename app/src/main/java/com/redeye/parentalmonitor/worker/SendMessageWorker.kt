@@ -865,20 +865,20 @@ class SendMessageWorker(
                             // gagal 3x) -- mencatat potongan
                             // tertolak saat itu membuatnya
                             // tercatat prematur lalu ganda.
-                            kemajuanTersimpan = messageQueue.noteChunkProgress(origId, idx + 1)
+                            // Kemajuan + catatan tertolak kini
+                            // SATU operasi terkunci (issue
+                            // #2185): tak ada lagi jendela
+                            // mati-proses di antara keduanya
+                            // yang menghilangkan catatan
+                            // tertolak (#2049) dari laporan.
+                            kemajuanTersimpan = if (rejected > 0) {
+                                messageQueue.noteChunkProgressWithRejected(origId, idx + 1, rejected.toLong())
+                            } else {
+                                messageQueue.noteChunkProgress(origId, idx + 1)
+                            }
+                            if (kemajuanTersimpan && rejected > 0) rejected = 0
                         }
                     } catch (_: Exception) {
-                    }
-                    // Kemajuan tersimpan yang melewati
-                    // potongan tertolak membuatnya hilang
-                    // permanen (issue #2049): run lanjutan
-                    // mulai sesudahnya dan penghitung lokal
-                    // run itu mulai dari nol. Catat sekarang
-                    // dan nolkan agar jalan keluar pada run
-                    // ini tidak mencatat ulang.
-                    if (kemajuanTersimpan && rejected > 0) {
-                        catatPotonganTertolak(rejected)
-                        rejected = 0
                     }
                     try {
                         delay(500)

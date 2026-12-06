@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kemajuan potongan pesan panjang dan catatan potongan tertolaknya kini ditulis dalam satu operasi terkunci: mati proses di antaranya tidak lagi menghilangkan catatan tertolak dari laporan gugur.
+
 - Pemeriksaan login-tertunda di kepala loop kirim worker kini dijaga dari gangguan baca penyimpanan: gangguan sesaat tidak lagi menggugurkan pembersihan antrean dan menyebabkan pesan terkirim dua kali.
 
 - Empat penyalur tulis terpisah untuk SMS tertunda yang tak pernah dipakai kini dihapus: penulisan SMS tertunda hanya bisa lewat jalur atomik satu-satunya, jadi pasangan nomor-baru/isi-lama tak mungkin terpersist setengah-setengah.
