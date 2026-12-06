@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Bila memperkecil tangkapan layar gagal di tengah (mis. memori habis), salinan bitmap penuhnya kini didaur ulang lebih dulu: tidak ada lagi kebocoran bitmap belasan MB pada perangkat RAM sempit.
+
 - Kegagalan mendaftarkan receiver layar kini tercatat dan dicoba ulang beberapa kali: pemantauan layar mati/hidup tidak lagi hilang seumur layanan tanpa jejak.
 
 - Layanan kamera kini selalu menyimpan context aplikasi: context Activity dari pemanggil tidak lagi teretensi seumur objek dan membocorkan Activity.

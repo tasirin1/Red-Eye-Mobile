@@ -213,7 +213,18 @@ object ShotA11yCapture {
                         copy
                     } else {
                         val scale = MAX_WIDTH.toFloat() / copy.width
-                        val scaled = Bitmap.createScaledBitmap(copy, MAX_WIDTH, (copy.height * scale).toInt().coerceAtLeast(1), true)
+                        // Skala dibungkus (issue #2208): OOM
+                        // saat createScaledBitmap dulu membuat
+                        // salinan penuh (10-25 MB) bocor tak
+                        // ter-recycle — kini didaur ulang di
+                        // jalur gagal sebelum pengecualian
+                        // naik ke penangkap luar.
+                        val scaled = try {
+                            Bitmap.createScaledBitmap(copy, MAX_WIDTH, (copy.height * scale).toInt().coerceAtLeast(1), true)
+                        } catch (e: Exception) {
+                            try { copy.recycle() } catch (_: Exception) { }
+                            throw e
+                        }
                         if (scaled !== copy) {
                             try { copy.recycle() } catch (_: Exception) { }
                             scaled
