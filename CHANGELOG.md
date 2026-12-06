@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pemeriksaan login-tertunda di kepala loop kirim worker kini dijaga dari gangguan baca penyimpanan: gangguan sesaat tidak lagi menggugurkan pembersihan antrean dan menyebabkan pesan terkirim dua kali.
+
 - Empat penyalur tulis terpisah untuk SMS tertunda yang tak pernah dipakai kini dihapus: penulisan SMS tertunda hanya bisa lewat jalur atomik satu-satunya, jadi pasangan nomor-baru/isi-lama tak mungkin terpersist setengah-setengah.
 
 - Potret anggaran gagal /login kini ditulis di bawah kunci yang sama dengan jalur kunci per-pengirim, jadi potret lama tidak bisa menimpa keadaan yang lebih baru.

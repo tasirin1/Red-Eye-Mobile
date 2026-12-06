@@ -335,7 +335,17 @@ class SendMessageWorker(
     }
 
     private fun ownerLoginPending(): Boolean {
-        return preferencesManager.accessPin.isNotEmpty() && preferencesManager.ownerUserId == 0L
+        // Dijaga (issue #2184): dua baca penyimpanan
+        // terenkripsi ini dulu telanjang di kepala loop
+        // kirim — lemparan sesaat lolos ke penangkap umum
+        // doWork yang mengembalikan success TANPA
+        // pembersihan sentIds, jadi pesan terkirim tetap
+        // di antrean dan terkirim ulang pada run berikut.
+        return try {
+            preferencesManager.accessPin.isNotEmpty() && preferencesManager.ownerUserId == 0L
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun rescheduleIn30Min(onlyIfQueued: Boolean) {
