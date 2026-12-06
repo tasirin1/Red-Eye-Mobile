@@ -397,6 +397,17 @@ class MessageQueue private constructor(context: Context) {
     fun isVolatileOnly(): Boolean = volatileOnly
 
     fun addMessage(message: String, priority: Boolean = false, retryCount: Int = 0): Boolean {
+        return addMessageReturningId(message, priority, retryCount) != null
+    }
+
+    // Audit 2260: varian addMessage yang mengembalikan id item
+    // yang berhasil diantrekan (null bila tereviksi / persist
+    // gagal / tulis masih tertunda debounce, #2257) — dipakai
+    // sendChunked untuk me-rollback remainder bila pesan asal
+    // gagal dihapus sesudah remainder terantre, supaya ekor
+    // tak terkirim dua kali. Kontrak Boolean addMessage tak
+    // berubah: true tepat bila id dikembalikan.
+    fun addMessageReturningId(message: String, priority: Boolean = false, retryCount: Int = 0): String? {
         synchronized(lock) {
             ensureRestored()
             if (volatileOnly) {
@@ -406,7 +417,7 @@ class MessageQueue private constructor(context: Context) {
                 while (overCapLocked(volatileQueue, priority)) {
                     evictOldestLocked(volatileQueue)
                 }
-                return volatileQueue.any { it === item }
+                return if (volatileQueue.any { it === item }) item.id else null
             }
             val queue = readLocked().toMutableList()
             if (volatileOnly) {
@@ -415,7 +426,7 @@ class MessageQueue private constructor(context: Context) {
                 // semu — mempersistensikannya akan menimpa antrean
                 // tersimpan. Ulangi sebagai tambah-volatile
                 // (synchronized bersifat reentrant).
-                return addMessage(message, priority, retryCount)
+                return addMessageReturningId(message, priority, retryCount)
             }
             val item = QueuedMessage(message = potongPesan(message), elapsedAt = android.os.SystemClock.elapsedRealtime(), retryCount = retryCount.coerceAtLeast(0), priority = priority, bootAt = bootWallAt())
             queue.add(item)
@@ -423,7 +434,7 @@ class MessageQueue private constructor(context: Context) {
                 evictOldestLocked(queue)
             }
             val persisted = persistLocked(queue)
-            return persisted && queue.any { it === item }
+            return if (persisted && queue.any { it === item }) item.id else null
         }
     }
 

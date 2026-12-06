@@ -888,13 +888,23 @@ class SendMessageWorker(
         // kirim (issue #692): potongan sisa TIDAK boleh diantrekan ulang
         // dan pengiriman pesan ini harus berhenti.
         fun genStale(): Boolean = runGen >= 0L && (try { messageQueue.queueGeneration() } catch (_: Exception) { runGen } != runGen)
+        // Id remainder yang terakhir diantrekan (Audit 2260):
+        // bila pesan asal gagal dihapus sesudah remainder
+        // terantre, remainder di-rollback supaya ekor tak
+        // terkirim dua kali — asal yang utuh dicoba lagi
+        // dari kemajuan potongan (arah gagal aman: tunda,
+        // bukan ganda dan bukan hilang).
+        var remainderId: String? = null
         fun queueRemainder(fromIdx: Int): Boolean {
             if (genStale()) return false
-            return try {
-                messageQueue.addMessage(parts.subList(fromIdx, parts.size).joinToString(""), priority, retryCount = retryCount + 1)
+            val id = try {
+                messageQueue.addMessageReturningId(parts.subList(fromIdx, parts.size).joinToString(""), priority, retryCount = retryCount + 1)
             } catch (_: Exception) {
-                false
+                null
             }
+            if (id == null) return false
+            remainderId = id
+            return true
         }
         // Hapus pesan asal sesudah sisanya terantre (issue
         // #1680): hasil removeMessages dulu diabaikan di
@@ -915,6 +925,26 @@ class SendMessageWorker(
             }
             return false
         }
+        // Audit 2260: batalkan remainder yang baru diantrekan
+        // (best-effort, pola removeOrigin: ulang 3x + flush
+        // di sela). Dipanggil bila hapus asal gagal sesudah
+        // remainder terantre — tanpa ini asal dan remainder
+        // hidup bersamaan dan ekor terkirim dua kali pada run
+        // berikut. Gagal total di sini dicatat ke log: ekor
+        // masih bisa ganda, tapi hanya bila hapus asal DAN
+        // rollback sama-sama gagal persist.
+        fun rollbackRemainder() {
+            val id = remainderId ?: return
+            remainderId = null
+            repeat(3) {
+                try {
+                    if (messageQueue.removeMessages(listOf(id))) return
+                } catch (_: Exception) {
+                }
+                try { messageQueue.flushSync() } catch (_: Exception) { }
+            }
+            android.util.Log.e("SendMessageWorker", "Rollback remainder gagal: ekor pesan asal bisa terkirim dua kali")
+        }
         var rateAfter = 0L
         var authCode = 0
         var failed = 0
@@ -928,6 +958,13 @@ class SendMessageWorker(
         // dan akan menghitungnya pada run-nya sendiri.
         var asalTerhapus = false
         var rejected = 0
+        // Audit 2260: potongan yang ditolak permanen dan
+        // BELUM ditandai pada potongan terkirim — penanda
+        // ditempel pada potongan berikutnya yang berhasil
+        // terkirim, lalu penghitung ini direset (penghitung
+        // agregat `rejected` di atas tetap jalan sendiri
+        // untuk laporan drop).
+        var belumDitandai = 0
         // Lanjutkan dari kemajuan persisten (issue #1682):
         // nilai di luar rentang sehat diperlakukan sebagai
         // belum ada kemajuan (kirim ulang penuh, arah aman).
@@ -947,7 +984,13 @@ class SendMessageWorker(
             val curChat = try { preferencesManager.chatId } catch (_: Exception) { chatId }
             if ((curToken.isNotEmpty() && curToken != botToken) || (curChat.isNotEmpty() && curChat != chatId)) {
                 if (!queueRemainder(idx)) return SendOutcome.Failed
-                if (!removeOrigin()) return SendOutcome.Failed
+                if (!removeOrigin()) {
+                    // Audit 2260: asal gagal dihapus — batalkan
+                    // remainder, asal utuh dicoba lagi run
+                    // berikut dari kemajuan potongan.
+                    rollbackRemainder()
+                    return SendOutcome.Failed
+                }
                 catatPotonganTertolak(rejected)
                 try {
                     MessageScheduler.scheduleMessageSend(applicationContext)
@@ -959,7 +1002,11 @@ class SendMessageWorker(
                 if (idx == 0) return SendOutcome.Failed
                 val queued = queueRemainder(idx)
                 if (!queued) return SendOutcome.Failed
-                if (!removeOrigin()) return SendOutcome.Failed
+                if (!removeOrigin()) {
+                    // Audit 2260: lihat jalur kredensial di atas.
+                    rollbackRemainder()
+                    return SendOutcome.Failed
+                }
                 catatPotonganTertolak(rejected)
                 try {
                     MessageScheduler.scheduleMessageSend(applicationContext)
@@ -967,9 +1014,27 @@ class SendMessageWorker(
                 }
                 return SendOutcome.Sent
             }
-            when (val outcome = sendSingleChunk(part, botToken, chatId)) {
+            // Audit 2260: potongan yang ditolak permanen
+            // sebelumnya ditandai pada potongan berikutnya
+            // yang dikirim — tanpa ini potongan awal yang
+            // sudah terkirim tampil utuh di Telegram tanpa
+            // jejak ada bagian yang hilang di tengah
+            // (laporan drop agregat #2040 tetap jalan
+            // sebagai backstop). Penanda menumpang pada
+            // potongan berikut (±70 aksara; potongan ≤4000
+            // jadi tetap di bawah batas 4096 Telegram),
+            // tanpa karakter khusus HTML, dan tak masuk
+            // antrean: remainder disusun dari parts, bukan
+            // teks kirim ini. Bila potongan tertolak adalah
+            // yang terakhir, tak ada potongan berikut yang
+            // bisa membawa penanda — laporan drop agregat
+            // yang memberitahukannya.
+            val teksKirim = if (belumDitandai > 0) part + "\n⚠️ [Peringatan: $belumDitandai potongan pesan ini ditolak Telegram dan hilang]" else part
+            when (val outcome = sendSingleChunk(teksKirim, botToken, chatId)) {
                 is SendOutcome.Sent -> {
                     noteSendOk()
+                    // Penanda sudah sampai ke Telegram.
+                    belumDitandai = 0
                     var kemajuanTersimpan = false
                     try {
                         if (origId != null) {
@@ -1004,7 +1069,7 @@ class SendMessageWorker(
                             if (queued) {
                                 // Catat hanya bila asal
                                 // benar terhapus (#2058).
-                                if (removeOrigin()) catatPotonganTertolak(rejected)
+                                if (removeOrigin()) catatPotonganTertolak(rejected) else rollbackRemainder()
                                 try {
                                     MessageScheduler.scheduleMessageSend(applicationContext)
                                 } catch (_: Exception) {
@@ -1032,6 +1097,11 @@ class SendMessageWorker(
                         } catch (_: Exception) {
                         }
                         asalTerhapus = removeOrigin()
+                        // Audit 2260: asal gagal dihapus —
+                        // batalkan remainder; vonis tetap
+                        // RateLimited dan asal dicoba lagi
+                        // dari kemajuan potongan sesudah jeda.
+                        if (!asalTerhapus) rollbackRemainder()
                         rateAfter = outcome.retryAfterSecs
                         break
                     }
@@ -1062,6 +1132,11 @@ class SendMessageWorker(
                         // penanda yang sama. Pesan asal dibuang di sini
                         // karena sisanya sudah terantre sebagai pesan baru.
                         asalTerhapus = removeOrigin()
+                        // Audit 2260: asal gagal dihapus —
+                        // batalkan remainder; vonis tetap
+                        // AuthFailed dan asal dicoba lagi dari
+                        // kemajuan potongan sesudah auth pulih.
+                        if (!asalTerhapus) rollbackRemainder()
                         authCode = outcome.code
                         break
                     }
@@ -1073,9 +1148,30 @@ class SendMessageWorker(
                     if (idx > 0 && !failedKept) {
                         failedKept = queueRemainder(idx)
                         if (failedKept) {
-                            try {
-                                MessageScheduler.scheduleMessageSend(applicationContext)
-                            } catch (_: Exception) {
+                            // Audit 2260: asal dibuktikan
+                            // terhapus di sini (bukan hanya
+                            // mengandalkan hapus batch
+                            // pemanggil) — bila gagal,
+                            // batalkan remainder dan biarkan
+                            // asal dicoba lagi, bukan ganda.
+                            // Bila berhasil, potongan tertolak
+                            // dicatat langsung (pola jalur
+                            // kredensial/tenggat): asal tak
+                            // mungkin bangkit dan mencatatnya
+                            // lagi sendiri, jadi penundaan
+                            // #2064 sampai hapus batch justru
+                            // berisiko menghilangkan hitungan
+                            // bila hapus batch itu gagal.
+                            if (!removeOrigin()) {
+                                rollbackRemainder()
+                                failedKept = false
+                            } else {
+                                catatPotonganTertolak(rejected)
+                                rejected = 0
+                                try {
+                                    MessageScheduler.scheduleMessageSend(applicationContext)
+                                } catch (_: Exception) {
+                                }
                             }
                         }
                     }
@@ -1093,7 +1189,11 @@ class SendMessageWorker(
                     // ±20 percobaan, dan sisa yang diantrekan
                     // ulang mulai dari potongan tertolak itu
                     // sendiri (blokade yang sama tiap run).
+                    // Audit 2260: potongan ini dihitung juga
+                    // sebagai belum-ditandai — penanda ditempel
+                    // pada potongan berikutnya yang terkirim.
                     rejected++
+                    belumDitandai++
                 }
             }
         }
