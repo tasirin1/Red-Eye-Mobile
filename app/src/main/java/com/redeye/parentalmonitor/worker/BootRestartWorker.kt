@@ -279,7 +279,15 @@ class BootRestartWorker(
                 .setContentIntent(tap)
                 .setAutoCancel(true)
                 .build()
-            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as android.app.NotificationManager
+            // Cast aman (issue #2213): getSystemService
+            // bisa null — cast keras dulu melempar dan
+            // tertelan penangkap luar tanpa log, pengingat
+            // hilang senyap.
+            val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
+            if (manager == null) {
+                android.util.Log.w("BootRestartWorker", "NotificationManager tak tersedia; pengingat Setup dilewati")
+                return
+            }
             manager.notify(notifId, notification)
             lastReminderAt[markerKey] = nowResume
             try {

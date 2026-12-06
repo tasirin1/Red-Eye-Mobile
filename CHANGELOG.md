@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pengingat Setup pada pekerja penghidup kini memeriksa ketersediaan manajer notifikasi dengan aman dan mencatat bila tak tersedia, bukan hilang senyap karena lemparan cast.
+
 - Run pekerja penghidup yang tumpang tindih kini menjawab coba-lagi, bukan sukses: maksudnya tidak lagi tercatat terpenuhi padahal ia tidak memeriksa apa pun dan run pertama bisa gagal sesudahnya.
 
 - Kegagalan memasang status foreground pada pekerja penghidup kini tercatat: penyebab asli penolakan start dari latar di Android 14+ tidak lagi hilang tanpa jejak.
