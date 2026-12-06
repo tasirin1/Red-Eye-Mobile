@@ -207,7 +207,12 @@ object A11yMonitor {
 
     fun attach(context: Context) {
         val app = context.applicationContext
-        prefs = try { PreferencesManager.getInstance(app) } catch (_: Exception) { null }
+        // Instance lama yang masih sah tak boleh tertimpa
+        // null (issue #2199): getInstance gagal sesaat
+        // (keystore sibuk sesudah boot) dulu membuangnya,
+        // dan selama prefs null sejumlah fungsi berpola
+        // prefs ?: return diam-diam no-op.
+        try { PreferencesManager.getInstance(app).also { prefs = it } } catch (_: Exception) { }
         if (context is AccessibilityService) a11yService = context
         // Pemulihan sesi-terbuka tak boleh ikut nasib
         // DiscardPolicy (issue #1323, pola #949 di flush):

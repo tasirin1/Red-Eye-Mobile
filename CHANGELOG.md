@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penyambungan monitor aksesibilitas kini mempertahankan instance penyimpanan lama yang masih sah bila pengambilan instance baru gagal sesaat, jadi fungsi pemantauan tidak diam-diam berhenti sesudah boot.
+
 - Objek jendela aksesibilitas dari daftar jendela layanan kini di-recycle seperti akar nodenya, menutup kebocoran objek pada tiap sapuan layar belah.
 
 - Gabungan pesan notifikasi panjang kini dipotong dengan pemotong aman di batasnya: emoji tepat di batas potong tidak lagi terbelah menjadi aksara rusak di pesan Telegram.
