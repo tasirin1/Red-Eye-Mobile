@@ -557,6 +557,14 @@ class CameraService(private val context: Context) {
         timeoutMs: Long = durationMs + 60_000L,
         lensFacing: Int = CameraCharacteristics.LENS_FACING_FRONT
     ) {
+        // Durasi wajib positif (issue #2205): 0/negatif
+        // membuat stop terjadwal menyala seketika sesudah
+        // start dan video dibuang sebagai error stop
+        // terlalu dini — tolak di pintu masuk.
+        if (durationMs <= 0L) {
+            onError(Exception("Durasi rekaman tidak sah"))
+            return
+        }
         var mySeq = 0
         synchronized(captureLock) {
             if (!capturing.compareAndSet(false, true)) {

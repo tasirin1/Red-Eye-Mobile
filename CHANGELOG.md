@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Rekaman video berdurasi nol atau negatif kini ditolak sejak awal dengan pesan jelas, bukan dimulai lalu dibuang sebagai kegagalan berhenti terlalu dini.
+
 - Kegagalan memasang listener frame metering kamera kini tercatat di log, jadi jepretan yang berjalan lambat lewat jalur cadangan punya penjelasan yang terlihat.
 
 - Kegagalan sapuan berkas sisa kamera saat awal kini tercatat di log: folder antrean yang tak terbaca tidak lagi membuat berkas yatim menumpuk selamanya tanpa jejak.
