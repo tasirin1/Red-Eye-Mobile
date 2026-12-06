@@ -102,7 +102,15 @@ object MessageScheduler {
                 WorkManager.getInstance(context.applicationContext)
                     .enqueueUniqueWork(UNIQUE_WORK, policy, requestBuilder.build())
                 if (replaceDelayed) {
-                    outstandingSends.set(1)
+                    // REPLACE membatalkan run tertunda lama:
+                    // reservasi run itulah yang dilepas, tepat
+                    // satu (issue #2153). set(1) telanjang
+                    // menghapus reservasi benang lain yang
+                    // dibuat di sela increment awal dan titik
+                    // ini; decrement berlantai 1 (reservasi run
+                    // pengganti ini sendiri) menjaga akuntansi
+                    // semua pemesan lain.
+                    outstandingSends.updateAndGet { if (it > 1) it - 1 else 1 }
                 }
             } catch (e: Exception) {
                 // CAS seperti situs utama (issue #1121): pulihkan

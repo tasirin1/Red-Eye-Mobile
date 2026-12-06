@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penjadwalan ulang pengiriman pesan kini melepas tepat reservasi run tertunda yang digantikannya, bukan menolkan hitungan secara buta — reservasi penjadwalan lain yang bersamaan tidak lagi hilang dari hitungan batas kiriman menggantung.
+
 - Pembukaan ulang antrean sesudah reset penyimpanan kini menaikkan versi persist di dalam kunci yang sama dengan penulisan snapshot, seperti jalur bersihkan antrean — snapshot era lama yang sedang tertulis tidak lagi bisa membangkitkan antrean lama sesudah reset.
 
 - Kode pasangan lama yang tersimpan tanpa cap waktu kini dicap pada pembacaan pertama, sehingga masa berlakunya tetap 24 jam — tidak lagi diterima selamanya.
