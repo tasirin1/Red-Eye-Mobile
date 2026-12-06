@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Laporan /status kini tetap terkirim walau sebagian setelan gagal terbaca: pemilik menerima status minimal yang menyebut penyimpanannya bermasalah, bukan keheningan total.
+
 - Kursor riwayat SMS/panggilan pada sinkron awal kini hanya maju untuk pesan yang benar-benar terkirim atau terantre di antrean persisten — pada mode antrean memori (penyimpanan terenkripsi tak tersedia), riwayat tidak lagi hilang permanen bila aplikasi mati sebelum antrean terkuras.
 
 - Tujuan chat rekaman suara/video kini ditangkap saat perintah diterima, bukan dibaca lagi dari field bersama sesudah rekaman selesai — rekaman panjang tidak lagi bisa terkirim ke chat lain yang kebetulan aktif di tengah perekaman.

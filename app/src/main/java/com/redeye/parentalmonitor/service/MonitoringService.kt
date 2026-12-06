@@ -7599,7 +7599,11 @@ class MonitoringService : Service() {
         } else {
             "tiap $intervalKamera mnt"
         }
-        return buildString {
+        // Jaring pengaman rakitan (issue #2149): satu getter
+        // prefs yang melempar tak boleh menggugurkan seluruh
+        // laporan — pemilik tetap menerima status minimal
+        // yang menyebut penyimpanannya bermasalah.
+        return try { buildString {
             appendLine("📊 <b>Status</b>")
             appendLine("Monitoring: ${if (preferencesManager.monitoringPaused) "JEDA" else "JALAN"}")
                 if (safeModeNow) appendLine("Mode aman: AKTIF — loop berat ditahan sesudah crash beruntun (kirim /resume untuk keluar paksa)")
@@ -7645,6 +7649,9 @@ class MonitoringService : Service() {
             appendLine("Sekarang: " + Html.escape(A11yMonitor.currentAppLabel().ifEmpty { "-" }))
             appendLine("Foto terakhir: ${if (fotoTerakhir > 0) formatDate(fotoTerakhir) else "belum pernah"}")
             appendLine("Jam malam: ${try { preferencesManager.curfewTime.takeIf { it.isNotEmpty() } ?: "mati" } catch (_: Exception) { "?" }}")
+        }
+        } catch (_: Exception) {
+            "📊 <b>Status</b>\n⚠️ Laporan lengkap gagal dirakit: sebagian setelan tak terbaca (penyimpanan terenkripsi bermasalah)."
         }
     }
 
