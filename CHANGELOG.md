@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan membuat channel notifikasi kini tercatat di log, tidak lagi ditelan kosong sehingga pemanggil mengira pencatatannya cukup.
+
 - Kegagalan inisialisasi dasar aplikasi kini dibiarkan naik, bukan ditelan lalu inisialisasi dilanjutkan di atas fondasi yang setengah jadi.
 
 - Kegagalan klaim dedupe peristiwa paket kini dicoba ulang sekali lalu gagal-tertutup dan tercatat: peringatan pasang/hapus aplikasi tidak lagi bisa ganda dari beberapa instance saat klaimnya terganggu.

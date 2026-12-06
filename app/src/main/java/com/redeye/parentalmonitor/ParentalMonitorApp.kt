@@ -76,7 +76,11 @@ class ParentalMonitorApp : Application() {
         } ?: return
         try {
             notificationManager.createNotificationChannel(channel)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // Tercatat (issue #2218): catch kosong di sini
+            // menelan kegagalan yang pemanggil kira akan
+            // lolos ke log-nya.
+            android.util.Log.e("ParentalMonitorApp", "createNotificationChannel utama gagal", e)
         }
         try {
             val resume = NotificationChannel(RESUME_CHANNEL_ID, getString(R.string.channel_name_alerts), NotificationManager.IMPORTANCE_DEFAULT).apply {
@@ -86,7 +90,8 @@ class ParentalMonitorApp : Application() {
                 enableLights(false)
             }
             notificationManager.createNotificationChannel(resume)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.e("ParentalMonitorApp", "createNotificationChannel resume gagal", e)
         }
     }
 }
