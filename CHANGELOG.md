@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Bila Telegram menolak edit foto secara definitif, label pengiriman ulang pada foto penggantinya kini dibersihkan: pemilik tidak lagi salah mengira ada salinan duplikat yang sampai.
+
 - Cap jeda penanda hidup kini ditulis hanya sesudah penandanya benar-benar tersimpan: satu kegagalan tulis sesaat tidak lagi menekan coba-ulang selama 60 detik.
 
 - Penggusuran daftar foto tertahan kini berhenti bila semua entri lama adalah raw: entri raw tidak lagi terbuang diam-diam melanggar invarian berkasnya sendiri.

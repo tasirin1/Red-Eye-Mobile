@@ -16572,6 +16572,15 @@ class MonitoringService : Service() {
                 mediaRateLimitBackoff(errorFull, "Photo")
                 return MediaSendOutcome.KEPT
             }
+            // Penolakan DEFINITIF (issue #2235): edit
+            // terbukti TIDAK diterapkan, jadi catatan
+            // tak-pasti yang ditulis sebelum respons ini
+            // dibersihkan — foto fallback yang dikirim
+            // pemanggil sebagai pesan baru tak boleh
+            // berlabel "pengiriman ulang" palsu. Jalur
+            // pengecualian jaringan di bawah mempertahankan
+            // catatannya (di sana label memang beralasan).
+            bersihkanCatatanUnggah(photoFile)
             return null
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
