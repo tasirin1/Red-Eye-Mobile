@@ -1181,7 +1181,14 @@ object A11yMonitor {
                 currentStartElapsed = 0L
                 sambungTransien = true
             }
-            if (transienPackage.isNotEmpty() && pkg != transienPackage) {
+            // Pembersihan stash hanya untuk jendela LAUNCHABLE
+            // yang berbeda dari asal (issue #2156): tanpa
+            // syarat ini, panggilan yang baru saja memasang
+            // stash untuk jendela transien (pkg transien !=
+            // paket asal) langsung menghapusnya sendiri di
+            // blok ini, sehingga penyambungan #1511 tak pernah
+            // bisa terpicu pada peristiwa berikutnya.
+            if (transienPackage.isNotEmpty() && pkg != transienPackage && launchable) {
                 transienPackage = ""
                 transienSejakElapsed = 0L
             }

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Fitur penyambungan sesi aplikasi sesudah jendela selintas (lembar berbagi, panel sistem) hidup lagi: simpanan sesi asal tidak lagi terhapus oleh peristiwa yang memasangnya sendiri, jadi statistik waktu layar tidak terpecah dan hitungan dibuka tidak menggembung semu.
+
 - Impor cadangan dengan PIN salah tidak lagi membakar waktu dua kali lipat: kandidat kunci turunan yang hasilnya identik kini dilewati, sementara kandidat yang benar-benar berbeda (PIN non-ASCII, format warisan) tetap dicoba demi kompatibilitas.
 
 - Urutan pembatalan pengiriman pesan dibalik: pekerjaan dibatalkan dulu, penghitung dinolkan terakhir — penjadwalan yang menyela di tengah pembatalan tidak lagi kehilangan slot kirimnya sampai batas waktu pemulihan diri.
