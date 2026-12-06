@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Catatan restore tertahan yang rusak kini dibersihkan pada start berikutnya dan tercatat di audit, bukan gagal senyap berulang di setiap start seumur data aplikasi.
+
 - Penerusan SMS flash (kelas-0, lazim berisi OTP) kini mengecek ulang keadaan aktif monitoring di sisi layanan sebelum mengirim — jeda atau penonaktifan yang terjadi sesudah penerimaan siaran tidak lagi tetap meneruskan isi SMS ke Telegram.
 
 - Tugas latar kritis dan receiver kini menangkap juga kelas Error (mis. kehabisan memori): tugas yang gagal tidak lagi naik menjadi crash fatal yang membunuh proses dan terhitung menuju mode aman.

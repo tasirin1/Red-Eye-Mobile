@@ -826,6 +826,19 @@ class MonitoringService : Service() {
                         }
                     }
                 } catch (_: Exception) {
+                    // Catatan korup (issue #2151): parse yang
+                    // gagal dulu ditelan senyap sehingga catatan
+                    // yang sama gagal ulang di setiap start
+                    // seumur data aplikasi. Bersihkan + audit
+                    // agar kegagalannya terlihat dan tak berulang.
+                    try {
+                        if (preferencesManager.restoreConfirmedJson.isNotEmpty()) {
+                            preferencesManager.restoreConfirmedJson = ""
+                            preferencesManager.restoreConfirmedDeadline = 0L
+                            audit("restore tertahan korup dibersihkan", "private")
+                        }
+                    } catch (_: Exception) {
+                    }
                 }
             }
             // Penanda video (issue #1509): padanan penanda
