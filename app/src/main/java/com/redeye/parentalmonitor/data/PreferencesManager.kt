@@ -770,7 +770,7 @@ class PreferencesManager(context: Context) {
             return try {
                 val ok = if (current != null) reopened else getInstance(context).isStorageEncrypted
                 if (ok && preservedGeneration > 0L) {
-                    try { (current ?: instance)?.seedCredentialGeneration(preservedGeneration) } catch (_: Exception) { }
+                    try { (current ?: instance)?.seedCredentialGeneration(preservedGeneration + 1) } catch (_: Exception) { }
                 }
                 if (ok) {
                     try {

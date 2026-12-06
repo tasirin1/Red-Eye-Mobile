@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Generasi kredensial kini naik satu tingkat saat reset penyimpanan terenkripsi (lama+1, bukan lama persis): sesudah reset total, update Telegram basi dari era lama tak lagi lolos `setLastUpdateIdIfGenerationSync`, karena generasi kini berbeda; monotonisitas yang diasumsikan penjaga #446/#447/#465 tetap terjaga, dan reset ke 0 tetap tidak dilakukan (#510). Bila belum ada generasi (0), tidak ada yang ditanam.
+
 ## [1.6.716] - 2026-12-07
 
 ### Fixed
