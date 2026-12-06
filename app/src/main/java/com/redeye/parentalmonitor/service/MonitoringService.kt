@@ -8641,16 +8641,15 @@ class MonitoringService : Service() {
         // (murah: hanya berjalan selama timestamp kosong).
         val probeSmsCursor = try { preferencesManager.lastSmsId } catch (_: Exception) { 0L }
         val probeCallCursor = try { preferencesManager.lastCallId } catch (_: Exception) { 0L }
+        // Cap probe ditulis di AKHIR fungsi sesudah probe
+        // sungguhan berjalan (issue #2171): dulu dicap di
+        // sini, sebelum query — satu galat provider pada
+        // siklus probe menelan deteksi reset basis selama
+        // 15 menit penuh.
         val probeDue = synchronized(providerProbeLock) {
             val nowP = android.os.SystemClock.elapsedRealtime()
-            val due = nowP - providerProbeAt >= 15 * 60_000L ||
+            nowP - providerProbeAt >= 15 * 60_000L ||
                 providerProbeSms != probeSmsCursor || providerProbeCall != probeCallCursor
-            if (due) {
-                providerProbeAt = nowP
-                providerProbeSms = probeSmsCursor
-                providerProbeCall = probeCallCursor
-            }
-            due
         }
         try {
             val smsCursor = preferencesManager.lastSmsId
@@ -8764,6 +8763,17 @@ class MonitoringService : Service() {
                     android.util.Log.w("MonitoringService", "Kursor panggilan teracuni tanggal masa depan direset - tak ada pendahulu normal (ts $racunCallTs > batas $batasCall)")
                 }
                 // Kasus celah rapat tanpa log tindakan (#1405).
+            }
+            // Probe selesai tanpa galat: cap jatuh temponya
+            // sekarang (issue #2171). Galat di mana pun di
+            // atas melompat ke catch dan cap tak ditulis,
+            // jadi probe dicoba lagi siklus berikutnya.
+            if (probeDue) {
+                synchronized(providerProbeLock) {
+                    providerProbeAt = android.os.SystemClock.elapsedRealtime()
+                    providerProbeSms = try { preferencesManager.lastSmsId } catch (_: Exception) { providerProbeSms }
+                    providerProbeCall = try { preferencesManager.lastCallId } catch (_: Exception) { providerProbeCall }
+                }
             }
         } catch (_: Exception) {
         }

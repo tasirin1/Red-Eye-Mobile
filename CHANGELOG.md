@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penanda probe perubahan basis data kini ditulis hanya sesudah kueri probe benar-benar selesai: satu kegagalan penyedia pada siklus probe tidak lagi menelan deteksi pemulihan basis selama 15 menit.
+
 - Pesan petunjuk Tap /help kini hanya masuk antrean bila pesan utama atau potongan terakhirnya benar-benar terantre — tidak ada lagi petunjuk yatim yang terkirim sendiri tanpa konteks saat pesan utamanya gugur.
 
 - Pembatalan coroutine tidak lagi ditelan di pemeriksaan SIM berubah, kabar baterai pulih, dan pencabutan blokir kamera: sinyal batal kini diteruskan ke pemanggil seperti fungsi-fungsi lain.
