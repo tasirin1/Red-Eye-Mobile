@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan mendaftarkan receiver layar kini tercatat dan dicoba ulang beberapa kali: pemantauan layar mati/hidup tidak lagi hilang seumur layanan tanpa jejak.
+
 - Layanan kamera kini selalu menyimpan context aplikasi: context Activity dari pemanggil tidak lagi teretensi seumur objek dan membocorkan Activity.
 
 - Rekaman video berdurasi nol atau negatif kini ditolak sejak awal dengan pesan jelas, bukan dimulai lalu dibuang sebagai kegagalan berhenti terlalu dini.

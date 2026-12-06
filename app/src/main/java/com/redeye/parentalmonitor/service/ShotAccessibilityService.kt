@@ -34,6 +34,14 @@ class ShotAccessibilityService : AccessibilityService() {
         A11yMonitor.attach(this)
         A11yMonitor.noteEnabled(this)
         A11yMonitor.refreshEventTypes(this)
+        registerScreenReceiver(0)
+    }
+
+    // Registrasi receiver layar dengan coba ulang
+    // (issue #2207): kegagalan dulu ditelan kosong —
+    // pemantauan layar mati/hidup hilang seumur ikatan
+    // layanan tanpa jejak dan tanpa pemulihan.
+    private fun registerScreenReceiver(attempt: Int) {
         try {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -41,7 +49,14 @@ class ShotAccessibilityService : AccessibilityService() {
                 addAction(Intent.ACTION_USER_PRESENT)
             }
             ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            android.util.Log.w("ShotA11y", "Registrasi receiver layar gagal (percobaan $attempt): ${e.message}")
+            if (attempt < 2) {
+                try {
+                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ registerScreenReceiver(attempt + 1) }, 5_000L)
+                } catch (_: Exception) {
+                }
+            }
         }
     }
 
