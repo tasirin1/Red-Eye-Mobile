@@ -1943,7 +1943,14 @@ class PreferencesManager(context: Context) {
             val cur = try { sharedPreferences.getString(KEY_OWNER_PAIR_CODE, "") ?: "" } catch (_: Exception) { return "" }
             if (cur.length != 6 || !cur.all { it in '0'..'9' }) return ""
             val at = try { sharedPreferences.getLong(KEY_OWNER_PAIR_AT, 0L) } catch (_: Exception) { 0L }
-            if (at == 0L) return cur
+            if (at == 0L) {
+                // Kode warisan tanpa cap waktu (issue #2151):
+                // cap sekarang agar masa berlaku 24 jamnya
+                // mulai terbaca pertama kali — tanpa cap ini
+                // kode diterima selamanya.
+                try { sharedPreferences.edit().putLong(KEY_OWNER_PAIR_AT, System.currentTimeMillis()).commit() } catch (_: Exception) { }
+                return cur
+            }
             val now = System.currentTimeMillis()
             return if (at <= now && now - at < 24 * 60 * 60_000L) cur else ""
         }
