@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penanda rekaman/foto terputus kini dipertahankan sampai kabar kehilangannya benar-benar masuk antrean: kegagalan antre sesaat tidak lagi menghapus satu-satunya bukti kejadian itu secara permanen.
+
 - Penantian kunci data oleh sinkron awal kini bertenggat: cek rutin yang menggantung tidak lagi menahan sinkron awal dan jadwal coba-ulangnya tanpa batas.
 
 - Pendaftaran sensor gerak patroli kini ditandai terdaftar hanya sesudah benar-benar berhasil (atau sensor terbukti tak ada): satu kegagalan sesaat tidak lagi mematikan gerbang hemat daya itu seumur proses.

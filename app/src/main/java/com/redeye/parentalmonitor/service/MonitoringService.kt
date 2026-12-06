@@ -716,11 +716,17 @@ class MonitoringService : Service() {
                 com.redeye.parentalmonitor.utils.MediaDirs.queueDir(this), "rekam_aktif.txt"
             )
             if (penanda.exists()) {
-                penanda.delete()
+                // Penanda dihapus HANYA sesudah kabar berhasil
+                // terantre (issue #2154): menghapusnya dulu
+                // membuat kegagalan antre menghilangkan
+                // satu-satunya bukti kejadian ini permanen.
                 serviceScope.launch {
                     try {
-                        com.redeye.parentalmonitor.data.MessageQueue.getInstance(this@MonitoringService).addMessage("⚠️ Rekaman sebelumnya terputus di tengah jalan (aplikasi/proses mati) — berkasnya belum final dan tidak bisa diselamatkan.")
-                        MessageScheduler.scheduleMessageSend(this@MonitoringService)
+                        val terkabar = com.redeye.parentalmonitor.data.MessageQueue.getInstance(this@MonitoringService).addMessage("⚠️ Rekaman sebelumnya terputus di tengah jalan (aplikasi/proses mati) — berkasnya belum final dan tidak bisa diselamatkan.")
+                        if (terkabar) {
+                            penanda.delete()
+                            MessageScheduler.scheduleMessageSend(this@MonitoringService)
+                        }
                     } catch (_: Exception) {
                     }
                 }
@@ -847,11 +853,14 @@ class MonitoringService : Service() {
                 com.redeye.parentalmonitor.utils.MediaDirs.queueDir(this), "rekam_video_aktif.txt"
             )
             if (penandaVideo.exists()) {
-                penandaVideo.delete()
+                // Pola #2154: hapus penanda sesudah kabar terantre.
                 serviceScope.launch {
                     try {
-                        com.redeye.parentalmonitor.data.MessageQueue.getInstance(this@MonitoringService).addMessage("⚠️ Rekaman VIDEO sebelumnya terputus di tengah jalan (aplikasi/proses mati) — berkasnya belum final dan tidak bisa diselamatkan.")
-                        MessageScheduler.scheduleMessageSend(this@MonitoringService)
+                        val terkabar = com.redeye.parentalmonitor.data.MessageQueue.getInstance(this@MonitoringService).addMessage("⚠️ Rekaman VIDEO sebelumnya terputus di tengah jalan (aplikasi/proses mati) — berkasnya belum final dan tidak bisa diselamatkan.")
+                        if (terkabar) {
+                            penandaVideo.delete()
+                            MessageScheduler.scheduleMessageSend(this@MonitoringService)
+                        }
                     } catch (_: Exception) {
                     }
                 }
@@ -864,11 +873,14 @@ class MonitoringService : Service() {
                 com.redeye.parentalmonitor.utils.MediaDirs.queueDir(this), "foto_aktif.txt"
             )
             if (penandaFoto.exists()) {
-                penandaFoto.delete()
+                // Pola #2154: hapus penanda sesudah kabar terantre.
                 serviceScope.launch {
                     try {
-                        com.redeye.parentalmonitor.data.MessageQueue.getInstance(this@MonitoringService).addMessage("⚠️ Pemotretan foto sebelumnya terputus di tengah jalan (aplikasi/proses mati) — foto tidak tersimpan.")
-                        MessageScheduler.scheduleMessageSend(this@MonitoringService)
+                        val terkabar = com.redeye.parentalmonitor.data.MessageQueue.getInstance(this@MonitoringService).addMessage("⚠️ Pemotretan foto sebelumnya terputus di tengah jalan (aplikasi/proses mati) — foto tidak tersimpan.")
+                        if (terkabar) {
+                            penandaFoto.delete()
+                            MessageScheduler.scheduleMessageSend(this@MonitoringService)
+                        }
                     } catch (_: Exception) {
                     }
                 }
