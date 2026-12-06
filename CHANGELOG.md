@@ -24,6 +24,8 @@
 
 - Alert matinya Device Admin kini dicoba kirim langsung (HTTP sinkron best-effort, batas 10 detik, di benang receiver — bukan benang utama) sebelum jatuh ke antrean, supaya tak kalah balapan dengan uninstall; bila kirim langsung berhasil, pesan tak lagi diantrekan (hindari duplikat). Nilai kembali `addMessage()` kini dicek di `AdminReceiver`, `ShutdownReceiver`, dan `BootReceiver` — kegagalan persist antrean dicatat ke log, bukan hilang senyap.
 
+- Kode pairing dan rahasia restore tidak lagi dibuat selama penyimpanan masih volatile (KeyStore gagal): `ensureOwnerPairCode()`, `ensureRestoreCodeSecret()`, dan `rotateRestoreCodeSecret()` kini mencoba `upgradeToPersistent()` dulu seperti `saveCredentials()`, lalu gagal tertutup (`""`/`false`) bila penyimpanan tetap belum terenkripsi — rahasia plaintext tidak lagi hidup di memori proses lalu tergabung ke store terenkripsi saat upgrade. Pemanggil sudah menangani kegagalan itu (Setup menampilkan toast gagal, restore ketat menolak membuka sesi bila rotasi gagal). Bagian PIN akses pada temuan ini sudah tertutup oleh #2248: setter-nya menyimpan hash PBKDF2, bukan plaintext, jadi tidak digerbangi lagi.
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed

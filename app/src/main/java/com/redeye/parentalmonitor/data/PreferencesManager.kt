@@ -1330,6 +1330,30 @@ class PreferencesManager(context: Context) {
         get() = prefString(KEY_LOGIN_SENDER_LOCKOUTS, "")
         set(value) { try { sharedPreferences.edit().putString(KEY_LOGIN_SENDER_LOCKOUTS, value).commit() } catch (_: Exception) { } }
 
+    // Gerbang penyimpanan terenkripsi (issue #2249):
+    // rahasia plaintext yang WAJIB bisa dibaca lagi
+    // (kode pairing, rahasia restore) tak boleh ditulis
+    // selama mode volatile — samakan dengan
+    // saveCredentials() yang menolak bila
+    // !storageEncrypted. Dicoba dulu
+    // upgradeToPersistent(); bila tetap volatile,
+    // pemanggil gagal tertutup (""/false) dan
+    // pemanggil yang sudah menanganinya (Setup,
+    // MonitoringService) menampilkan kegagalan.
+    // PIN akses tak perlu gerbang ini: setter-nya
+    // menyimpan hash PBKDF2 sejak #2248, bukan
+    // plaintext — hash di MemoryPrefs sama nilainya
+    // dengan hash di store terenkripsi sesudah
+    // upgrade, jadi tak ada paparan tambahan.
+    // Dipanggil SEBELUM kunci per-rahasia (pola
+    // saveCredentials): upgrade memegang upgradeLock
+    // dan bisa tidur antar-percobaan.
+    private fun requireEncryptedStorage(): Boolean {
+        if (storageEncrypted) return true
+        val upgraded = try { upgradeToPersistent() } catch (_: Exception) { false }
+        return upgraded && storageEncrypted
+    }
+
     // Baca-saja tanpa membuat (issue #2224): untuk
     // redaksi laporan crash — ensure* tak boleh dipanggil
     // dari jalur crash karena ia MEMBUAT rahasia baru
@@ -1339,6 +1363,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun ensureRestoreCodeSecret(): String {
+        // Gerbang mode volatile (issue #2249): jangan
+        // membuat rahasia baru selama penyimpanan belum
+        // terenkripsi — pemanggil gagal tertutup ("").
+        if (!requireEncryptedStorage()) return ""
         // Kunci khusus (issue #1179): sebelumnya meminjam
         // auditLock milik log audit — menyesatkan pembaca dan
         // berebut dengan penulisan log.
@@ -1361,6 +1389,11 @@ class PreferencesManager(context: Context) {
     }
 
     fun rotateRestoreCodeSecret(): Boolean {
+        // Gerbang mode volatile (issue #2249): jangan
+        // memutar rahasia selama penyimpanan belum
+        // terenkripsi — pemanggil gagal tertutup (false)
+        // dan sesi restore tidak dibuka (#1258).
+        if (!requireEncryptedStorage()) return false
         // Putar rahasia kode restore (issue #1250): kode ketat
         // bersifat sekali pakai — begitu satu kode lolos verifikasi,
         // rahasia diganti sehingga kode yang sama (dan semua kode
@@ -1975,6 +2008,10 @@ class PreferencesManager(context: Context) {
     }
 
     fun ensureOwnerPairCode(): String {
+        // Gerbang mode volatile (issue #2249): jangan
+        // membuat kode pairing baru selama penyimpanan
+        // belum terenkripsi — pemanggil gagal tertutup ("").
+        if (!requireEncryptedStorage()) return ""
         synchronized(pairCodeLock) {
             try {
                 val cur = try { sharedPreferences.getString(KEY_OWNER_PAIR_CODE, "") ?: "" } catch (_: Exception) { "" }
