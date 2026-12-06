@@ -1,5 +1,7 @@
 package com.redeye.parentalmonitor.utils
 
+import com.google.gson.JsonElement
+
 object TelegramSendPolicy {
 
     enum class Kind {
@@ -32,5 +34,20 @@ object TelegramSendPolicy {
             // kode anomali.
             else -> Outcome(Kind.TRANSIENT, code)
         }
+    }
+
+    // Audit 2261: `ok:true` saja bukan bukti kirim —
+    // proxy/respons palsu bisa mengembalikan 200
+    // {"ok":true} tanpa mengirim apa pun, dan pesan
+    // yang dinilai terkirim dihapus dari antrean. Sukses
+    // wajib membawa result.message_id bilangan bulat
+    // positif; tanpa itu kiriman dinilai gagal sementara
+    // (pesan dipertahankan, bukan dihapus).
+    fun hasValidMessageId(result: JsonElement?): Boolean {
+        if (result == null || !result.isJsonObject) return false
+        val id = result.asJsonObject.get("message_id") ?: return false
+        if (!id.isJsonPrimitive || !id.asJsonPrimitive.isNumber) return false
+        val value = id.asString.toLongOrNull() ?: return false
+        return value > 0
     }
 }

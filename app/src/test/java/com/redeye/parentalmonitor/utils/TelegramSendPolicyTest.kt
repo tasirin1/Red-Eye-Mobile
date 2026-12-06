@@ -1,6 +1,9 @@
 package com.redeye.parentalmonitor.utils
 
+import com.google.gson.JsonParser
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TelegramSendPolicyTest {
@@ -44,6 +47,23 @@ class TelegramSendPolicyTest {
         assertEquals(TelegramSendPolicy.Kind.PARSE_ENTITIES, kind(false, false, 400, "Bad Request: can't parse entities"))
         assertEquals(TelegramSendPolicy.Kind.REJECTED, kind(false, false, 400, "some other error"))
         assertEquals(TelegramSendPolicy.Kind.REJECTED, kind(false, false, 400, null))
+    }
+
+    @Test
+    fun messageIdWajibUntukSukses() {
+        // Audit 2261: ok:true tanpa result.message_id
+        // yang sah bukan bukti kirim — pesan yang dinilai
+        // terkirim dihapus dari antrean.
+        val valid = JsonParser.parseString("{\"message_id\":123,\"chat\":{\"id\":1}}")
+        assertTrue(TelegramSendPolicy.hasValidMessageId(valid))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(null))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(JsonParser.parseString("{}")))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(JsonParser.parseString("[]")))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(JsonParser.parseString("\"teks\"")))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(JsonParser.parseString("{\"message_id\":0}")))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(JsonParser.parseString("{\"message_id\":-5}")))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(JsonParser.parseString("{\"message_id\":\"123\"}")))
+        assertFalse(TelegramSendPolicy.hasValidMessageId(JsonParser.parseString("{\"message_id\":1.5}")))
     }
 
     @Test

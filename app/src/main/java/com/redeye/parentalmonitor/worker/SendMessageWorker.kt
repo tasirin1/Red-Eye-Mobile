@@ -15,6 +15,7 @@ import com.redeye.parentalmonitor.network.TelegramMessage
 import com.redeye.parentalmonitor.utils.Html
 import com.redeye.parentalmonitor.utils.MessageScheduler
 import com.redeye.parentalmonitor.utils.NetworkUtils
+import com.redeye.parentalmonitor.utils.TelegramSendPolicy
 import kotlinx.coroutines.delay
 
 class SendMessageWorker(
@@ -753,6 +754,16 @@ class SendMessageWorker(
         try { response.errorBody()?.close() } catch (_: Exception) { }
     }
 
+    // Audit 2261: sukses kirim wajib membawa
+    // result.message_id yang sah — lihat
+    // TelegramSendPolicy.hasValidMessageId. Tanpa
+    // itu respons jatuh ke cabang gagal sementara di
+    // bawah (pesan dipertahankan, bukan dihapus).
+    private fun sendOkWithMessageId(response: retrofit2.Response<com.redeye.parentalmonitor.network.TelegramResponse>): Boolean {
+        val body = response.body() ?: return false
+        return response.isSuccessful && body.ok && TelegramSendPolicy.hasValidMessageId(body.result)
+    }
+
     private sealed interface SendOutcome {
         object Sent : SendOutcome
         object Failed : SendOutcome
@@ -770,7 +781,7 @@ class SendMessageWorker(
                 url,
                 TelegramMessage(chatId = chatId, text = plain, parseMode = null)
             )
-            if (response.isSuccessful && response.body()?.ok == true) {
+            if (sendOkWithMessageId(response)) {
                 SendOutcome.Sent
             } else if (response.code() == 429) {
                 rateLimited(response)
@@ -813,7 +824,7 @@ class SendMessageWorker(
                 url,
                 TelegramMessage(chatId = chatId, text = chunk, parseMode = "HTML")
             )
-            if (response.isSuccessful && response.body()?.ok == true) {
+            if (sendOkWithMessageId(response)) {
                 SendOutcome.Sent
             } else if (response.code() == 400) {
                 classify400(response, chatId) ?: sendPlainFallback(chunk, botToken, chatId)
@@ -1270,7 +1281,7 @@ class SendMessageWorker(
                 url,
                 TelegramMessage(chatId = chatId, text = text, parseMode = null)
             )
-            if (response.isSuccessful && response.body()?.ok == true) return true
+            if (sendOkWithMessageId(response)) return true
             // Badan error ditutup seperti semua fungsi saudara
             // (issue #1367): respons gagal yang dibuang tanpa
             // ditutup menahan koneksi di pool bersama.
@@ -1385,7 +1396,7 @@ class SendMessageWorker(
                 TelegramMessage(chatId = chatId, text = message, parseMode = "HTML")
             )
 
-            if (response.isSuccessful && response.body()?.ok == true) {
+            if (sendOkWithMessageId(response)) {
                 SendOutcome.Sent
             } else if (response.code() == 400) {
                 // Pesan >4000 tak pernah mencapai cabang ini

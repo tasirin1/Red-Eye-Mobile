@@ -48,6 +48,8 @@
 - Potongan pesan yang ditolak Telegram kini diberi penanda di pesannya sendiri: potongan berikutnya yang berhasil terkirim membawa peringatan "N potongan pesan ini ditolak Telegram dan hilang" (±70 aksara, tetap di bawah batas 4096 Telegram, tanpa karakter khusus HTML, dan tak masuk antrean), jadi pesan berlubang di tengah tidak lagi tampil utuh tanpa jejak. Laporan drop agregat (#2040) tetap jalan sebagai backstop — termasuk bila potongan tertolak adalah yang terakhir dan tak ada potongan berikut yang bisa membawa penanda.
 - Batas yang tersisa (butuh keputusan pemilik): checkpoint hapus drain tetap tiap 10 pesan terkirim — mati proses mendadak di tengah drain masih bisa mengirim ulang sampai 9 pesan. Menutupnya butuh hapus paksa tiap pesan (satu tulis penuh antrean s.d. 1 MB ×2 per pesan — mengembalikan biaya yang sengaja dihindari #946) atau buku besar "sudah terkirim" baru; keduanya keputusan desain, bukan perbaikan kecil.
 
+- Pengiriman kini hanya dianggap berhasil bila respons benar-benar membawa `result.message_id` bilangan bulat positif (`TelegramSendPolicy.hasValidMessageId()`, dipakai `SendMessageWorker` di `sendMessage`, `sendSingleChunk`, `sendPlainFallback`, dan `sendDropNotice`): sebelumnya `ok:true` saja sudah cukup, sehingga proxy/respons palsu yang mengembalikan `200 {"ok":true}` tanpa mengirim membuat pesan dihapus dari antrean dan hilang senyap. Respons `ok:true` tanpa `message_id` yang sah kini dinilai gagal sementara — pesan dipertahankan dan dicoba lagi, bukan dihapus; pemberitahuan drop yang gagal tervalidasi kini diantrekan ulang, bukan dianggap terkirim.
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed
