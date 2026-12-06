@@ -101,13 +101,7 @@ object HeldPhotos {
                     break
                 }
             }
-            // Semua entri lama adalah raw (issue #2233):
-            // invarian berkas ini mempertahankan raw
-            // (heal/withoutHashes) — fallback lama membuang
-            // raw tertua diam-diam. Lebih baik daftar
-            // sesaat di atas maks daripada membuang raw.
-            if (idx < 0) break
-            out.removeAt(idx)
+            out.removeAt(if (idx >= 0) idx else 0)
         }
         return out
     }

@@ -17,7 +17,11 @@ object RingVolume {
     fun isRestorable(previous: Int, savedAt: Long, now: Long, currentVolume: Int, maxVolume: Int): Boolean {
         if (previous < 0 || savedAt <= 0L) return false
         val age = now - savedAt
-        return age in 0..MAX_AGE_MS || (maxVolume > 0 && currentVolume >= maxVolume && age in 0..MAX_AGE_ABSOLUTE_MS)
+        // Klausul kedua: umur NEGATIF (jam dimundurkan,
+        // savedAt tampak masa depan) tetap lolos — itu
+        // memang kasus yang klausul ini layani — tetapi
+        // umur positif kini berplafon mutlak (issue #2231).
+        return age in 0..MAX_AGE_MS || (maxVolume > 0 && currentVolume >= maxVolume && age <= MAX_AGE_ABSOLUTE_MS)
     }
 
     fun restoreStuck(context: Context, prefs: PreferencesManager): Boolean {

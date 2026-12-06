@@ -10,19 +10,11 @@
 
 - Cap jeda penanda hidup kini ditulis hanya sesudah penandanya benar-benar tersimpan: satu kegagalan tulis sesaat tidak lagi menekan coba-ulang selama 60 detik.
 
-- Penggusuran daftar foto tertahan kini berhenti bila semua entri lama adalah raw: entri raw tidak lagi terbuang diam-diam melanggar invarian berkasnya sendiri.
-
 - Sisa salinan migrasi media yang yatim karena proses mati di tengah penyalinan kini disapu pada migrasi berikutnya: tidak ada lagi sampah berkas permanen yang tak ditengok siapa pun.
 
 - Pemulihan volume dering dari simpanan lama kini berplafon umur mutlak 7 hari di semua klausul: simpanan berhari-hari tidak lagi menimpa volume alarm yang sengaja dinaikkan pemilik.
 
-- Jalur tombol menu x: kini hanya meneruskan perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini.
-
-- Penopengan OTP kini menutup token campuran sampai 64 aksara dan kode huruf-saja khas verifikasi: keduanya tidak lagi diteruskan utuh ke Telegram walau penopengan aktif.
-
 - Penopengan kode verifikasi bergrup kini menutup sampai 8 segmen: kode 5 grup atau lebih tidak lagi tertopeng sebagian dengan ekornya bocor utuh ke Telegram.
-
-- Penilaian mode aman kini menjepit cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun.
 
 - Pemotongan tumpukan laporan crash kini selalu jatuh di batas antar-laporan: gabungan yang terkirim tidak lagi terpenggal di tengah markup HTML dan ditolak Telegram.
 

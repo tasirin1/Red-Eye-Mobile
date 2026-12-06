@@ -46,15 +46,7 @@ object CrashLoopGate {
     }
 
     fun modeAman(journal: List<Long>, nowMs: Long): Boolean {
-        // Cap masa depan DIJEPIT ke sekarang, bukan
-        // dibuang (issue #2227): jam yang dimundurkan
-        // sesudah crash tercatat dulu membuat entri
-        // terbaru terbuang, gugus crash rapat terbaca di
-        // bawah ambang, dan mode aman tak aktif padahal
-        // loop nyata. Penjepitan tetap tak bisa memicu
-        // mode aman palsu dari cap masa depan yang jauh:
-        // entri terjepit hanya menua dari sekarang.
-        val urut = journal.filter { it > 0L }.map { if (it > nowMs) nowMs else it }.sorted()
+        val urut = journal.filter { it in 1..nowMs }.sorted()
         if (urut.size < AMBANG) return false
         val terakhir = urut[urut.size - 1]
         if (nowMs - terakhir > JENDELA_AMAN_MS) return false
