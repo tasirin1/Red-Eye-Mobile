@@ -7630,13 +7630,26 @@ class MonitoringService : Service() {
         if (!senderOk) return
         val pingKey = senderId.ifEmpty { "unknown" }
         val nowPing = android.os.SystemClock.elapsedRealtime()
-        val lastPing = try { synchronized(pingRate) { pingRate[pingKey] } } catch (_: Exception) { null }
-        if (lastPing != null && nowPing - lastPing < PING_RATE_WINDOW_MS) {
-            val waitSec = ((PING_RATE_WINDOW_MS - (nowPing - lastPing)) / 1000L).coerceAtLeast(1L)
-            sendToTelegram("⏳ Tunggu $waitSec detik sebelum /ping lagi.")
+        // Cek + catat dalam SATU blok synchronized (issue
+        // #2166): dua blok terpisah membuat dua /ping
+        // bersamaan dari pengirim sama sama-sama lolos
+        // (cabang /ping bisa memicu /photo dan menyalakan
+        // ulang loop — aksi ganda).
+        val tungguSec = try {
+            synchronized(pingRate) {
+                val last = pingRate[pingKey]
+                if (last != null && nowPing - last < PING_RATE_WINDOW_MS) {
+                    ((PING_RATE_WINDOW_MS - (nowPing - last)) / 1000L).coerceAtLeast(1L)
+                } else {
+                    pingRate[pingKey] = nowPing
+                    0L
+                }
+            }
+        } catch (_: Exception) { 0L }
+        if (tungguSec > 0L) {
+            sendToTelegram("⏳ Tunggu $tungguSec detik sebelum /ping lagi.")
             return
         }
-        try { synchronized(pingRate) { pingRate[pingKey] = nowPing } } catch (_: Exception) { }
         // Aksi menyalakan ulang loop adalah mutasi (issue #1947):
         // nilai kesegaran sama seperti gerbang perintah mutasi --
         // balasan Pong sendiri tetap dibaca-saja dan selalu dijawab.

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Batas laju /ping kini memeriksa dan mencatat dalam satu gerak atomik: dua /ping bersamaan dari pengirim yang sama tidak lagi sama-sama lolos memicu foto dan penyalaan ulang loop.
+
 - Jawaban /heartbeat kini diverifikasi dengan membaca balik setelannya: bila simpanan gagal, pemilik diberi tahu setelannya gagal disimpan — bukan klaim menyala yang membuat ketiadaan laporan salah dibaca sebagai HP mati.
 
 - Pencarian riwayat nomor kini menormalkan digit non-ASCII (mis. angka Arab-Indic) ke digit biasa sebelum mencari, jadi nomor yang diketik dengan digit Unicode tidak lagi dijawab tak ada riwayat secara menyesatkan.
