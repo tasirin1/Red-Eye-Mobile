@@ -917,7 +917,11 @@ class MonitoringService : Service() {
                     refreshLoopConfig()
                 }
             } catch (e: Exception) {
-                android.util.Log.e("MonitoringService", "refreshInstance failed during onCreate", e)
+                // Tanpa throwable mentah (issue #2155):
+                // stack trace jalur kredensial bisa memuat
+                // nilai sensitif; pola mayoritas berkas ini
+                // mencatat pesan yang sudah diredaksi saja.
+                android.util.Log.e("MonitoringService", "refreshInstance failed during onCreate: ${redactToken(e.message)}")
             }
         }
         credsListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
@@ -1380,7 +1384,7 @@ class MonitoringService : Service() {
                                 refreshLoopConfig()
                             }
                         } catch (e: Exception) {
-                            android.util.Log.e("MonitoringService", "refreshInstance failed during onStartCommand", e)
+                            android.util.Log.e("MonitoringService", "refreshInstance failed during onStartCommand: ${redactToken(e.message)}")
                         }
                         try {
                             if (shouldAutoResume()) {

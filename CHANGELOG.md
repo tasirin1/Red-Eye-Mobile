@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Dua catatan kegagalan penyegaran instans kini mencatat pesan kesalahan yang sudah diredaksi, bukan tumpukan jejak utuh dari jalur penyimpanan kredensial.
+
 - Penanda rekaman/foto terputus kini dipertahankan sampai kabar kehilangannya benar-benar masuk antrean: kegagalan antre sesaat tidak lagi menghapus satu-satunya bukti kejadian itu secara permanen.
 
 - Penantian kunci data oleh sinkron awal kini bertenggat: cek rutin yang menggantung tidak lagi menahan sinkron awal dan jadwal coba-ulangnya tanpa batas.
