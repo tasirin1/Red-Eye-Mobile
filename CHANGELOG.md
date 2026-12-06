@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Tujuan chat rekaman suara/video kini ditangkap saat perintah diterima, bukan dibaca lagi dari field bersama sesudah rekaman selesai — rekaman panjang tidak lagi bisa terkirim ke chat lain yang kebetulan aktif di tengah perekaman.
+
 - Pembersihan sesi restore kedaluwarsa kini ikut menghapus catatan persistennya: restore lama yang sudah dinyatakan zombi tidak lagi bisa bangkit dan teraplikasi pada start berikutnya.
 
 - Penggantian loop polling perintah kini atomik: dua pemanggilan bersamaan tidak lagi bisa menyalakan dua loop polling yang memperebutkan getUpdates bot yang sama (konflik 409 dan proses update ganda).

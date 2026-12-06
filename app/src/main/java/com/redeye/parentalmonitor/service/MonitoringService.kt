@@ -6955,9 +6955,15 @@ class MonitoringService : Service() {
             sendToTelegram("\uD83C\uDF99\uFE0F Merekam $seconds dtk\u2026")
             try { recordJob?.cancel() } catch (_: Exception) { }
             recordingKind = "audio"
+            // Tujuan ditangkap sebagai val lokal sebelum
+            // launch (issue #2147): field bersama bisa
+            // tertimpa perintah lain selama rekaman berjalan
+            // (sampai 600 dtk) dan rekaman terkirim ke chat
+            // yang salah.
+            val tujuanRekaman = replyOverrideChatId
             recordJob = serviceScope.launch {
                 try {
-                    recordAndSendAudio(seconds, replyOverrideChatId)
+                    recordAndSendAudio(seconds, tujuanRekaman)
                 } finally {
                     recordingKind = ""
                     recordBusy.set(false)
@@ -6995,9 +7001,10 @@ class MonitoringService : Service() {
             sendToTelegram("\uD83C\uDFA5 Merekam video $seconds dtk\u2026")
             try { recordJob?.cancel() } catch (_: Exception) { }
             recordingKind = "video"
+            val tujuanRekamanVideo = replyOverrideChatId
             recordJob = serviceScope.launch {
                 try {
-                    recordAndSendVideo(seconds, replyOverrideChatId)
+                    recordAndSendVideo(seconds, tujuanRekamanVideo)
                 } catch (e: Throwable) {
                     recordBusy.set(false)
                     recorderActive.set(false)
