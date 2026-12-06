@@ -118,11 +118,28 @@ class CrashLoopGateTest {
     }
 
     @Test
-    fun modeAmanCapMasaDepanTidakMelengkapiGugus() {
+    fun modeAmanCapMasaDepanDijepitMelengkapiGugus() {
+        // #2227 (dipulihkan #2241): cap masa depan DIJEPIT
+        // ke sekarang, bukan dibuang — jam yang dimundurkan
+        // sesudah 3 crash rapat tidak lagi menyembunyikan
+        // gugus itu dari mode aman. Nama lama tes ini
+        // ("...TidakMelengkapiGugus") mengunci perilaku
+        // regresi a01a0cd; dibalik bersama perbaikannya.
         val t = 1_700_000_000_000L
         val menit = 60_000L
         val jurnal = listOf(t - 5 * menit, t - menit, t + 3 * menit)
-        assertFalse(CrashLoopGate.modeAman(jurnal, t))
+        assertTrue(CrashLoopGate.modeAman(jurnal, t))
+    }
+
+    @Test
+    fun modeAmanSemuaCapMasaDepanDijepitKeSekarang() {
+        // #2241: tiga cap yang semuanya di masa depan (jam
+        // mundur sesudah crash) dijepit ke sekarang dan
+        // membentuk gugus rapat — mode aman tetap aktif.
+        val t = 1_700_000_000_000L
+        val menit = 60_000L
+        val jurnal = listOf(t + menit, t + 2 * menit, t + 3 * menit)
+        assertTrue(CrashLoopGate.modeAman(jurnal, t))
     }
 
     @Test
