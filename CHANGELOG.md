@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.714] - 2026-12-06
+
 ### Fixed
 
 - Foto tertahan yang terkirim lewat flush kini membawa tombol Jepret ulang/Tangkap ulang seperti kiriman langsung: fitur konsisten dan pemilik bisa menjepret ulang langsung dari pesan hasil flush.
