@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Perintah pengubah/sensitif tanpa cap waktu kini dianggap basi dan ditolak: perlindungan anti-putar-ulang tidak lagi lolos total hanya karena cap waktu perintah kosong.
+
 - Tiga jawaban penolakan tombol di awal penanganan callback kini dibungkus pengaman seperti situs lain: gangguan jaringan saat menjawab tidak lagi membuat Telegram mengirim ulang callback yang sudah ditolak berulang-ulang.
 
 - Petunjuk pasangan yang gagal terkirim (jaringan, batas laju, atau dibatalkan) kini melepaskan kembali jatah petunjuk 1 jamnya, dan pembatalan korutin diteruskan dengan benar — petunjuk bisa dicoba lagi pada pemicu berikutnya.

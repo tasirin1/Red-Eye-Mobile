@@ -5130,7 +5130,14 @@ class MonitoringService : Service() {
         if (command in MUTATING_COMMANDS || command in SENSITIVE_COMMANDS) {
             val ageSec = when {
                 adoptionDoneSec > 0L -> serverNowSec() - adoptionDoneSec
-                sentAtSec <= 0L -> 0L
+                // Cap waktu kosong = umur TAK DIKETAHUI
+                // (issue #2159): pola lama memperlakukannya
+                // sebagai umur 0 (selalu segar) sehingga
+                // gerbang anti-putar-ulang tak berlaku sama
+                // sekali untuk pemanggil bercap 0. Semua
+                // pemanggil nyata meneruskan cap pesan/tombol
+                // asli, jadi cap kosong kini dianggap basi.
+                sentAtSec <= 0L -> Long.MAX_VALUE
                 else -> serverNowSec() - sentAtSec
             }
             if (ageSec > MUTATING_MAX_AGE_SEC) {
