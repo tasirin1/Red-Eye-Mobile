@@ -2014,10 +2014,18 @@ class MonitoringService : Service() {
     // berjalan seperti biasa.
     private fun daftarSensorGerak() {
         if (gerakListenerTerdaftar) return
-        gerakListenerTerdaftar = true
+        // Penanda dipasang HANYA sesudah pendaftaran
+        // berhasil atau sensor terbukti tak ada (issue
+        // #2152): pola lama menandainya sebelum mencoba,
+        // jadi satu kegagalan sesaat mematikan gerbang
+        // gerak seumur instans.
         try {
             val sm = getSystemService(android.hardware.SensorManager::class.java) ?: return
-            val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION) ?: return
+            val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION)
+            if (sensor == null) {
+                gerakListenerTerdaftar = true
+                return
+            }
             val listener = object : android.hardware.TriggerEventListener() {
                 override fun onTrigger(event: android.hardware.TriggerEvent?) {
                     gerakTerakhirElapsed = android.os.SystemClock.elapsedRealtime()
@@ -2025,6 +2033,7 @@ class MonitoringService : Service() {
                 }
             }
             motionSensorSiap = sm.requestTriggerSensor(listener, sensor)
+            if (motionSensorSiap) gerakListenerTerdaftar = true
         } catch (_: Exception) { }
     }
 

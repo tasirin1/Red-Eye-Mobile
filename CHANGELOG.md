@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pendaftaran sensor gerak patroli kini ditandai terdaftar hanya sesudah benar-benar berhasil (atau sensor terbukti tak ada): satu kegagalan sesaat tidak lagi mematikan gerbang hemat daya itu seumur proses.
+
 - Catatan restore tertahan yang rusak kini dibersihkan pada start berikutnya dan tercatat di audit, bukan gagal senyap berulang di setiap start seumur data aplikasi.
 
 - Penerusan SMS flash (kelas-0, lazim berisi OTP) kini mengecek ulang keadaan aktif monitoring di sisi layanan sebelum mengirim — jeda atau penonaktifan yang terjadi sesudah penerimaan siaran tidak lagi tetap meneruskan isi SMS ke Telegram.
