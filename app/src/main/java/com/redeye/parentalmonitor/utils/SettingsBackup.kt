@@ -37,6 +37,12 @@ object SettingsBackup {
 
     fun export(token: String, chatId: String, syncInterval: Int, cameraInterval: Int, ownerId: Long, accessPin: String, pin: String): String {
         require(token.isNotEmpty() && chatId.isNotEmpty())
+        // Medan yang import() wajibkan divalidasi di sini
+        // juga (issue #2188): owner negatif dulu lolos
+        // ekspor dan menghasilkan berkas yang impornya
+        // PASTI melempar — baru ketahuan saat pemulihan
+        // benar-benar dibutuhkan.
+        require(ownerId >= 0L)
         require(pin.length >= MIN_PIN)
         val random = java.security.SecureRandom()
         val salt = ByteArray(16).also { random.nextBytes(it) }

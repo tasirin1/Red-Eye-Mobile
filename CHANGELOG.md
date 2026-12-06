@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Ekspor cadangan kini menolak owner negatif sejak awal, jadi tidak ada lagi berkas cadangan yang tampak sah tetapi pasti gagal saat diimpor di HP baru.
+
 - Impor cadangan format modern kini menolak PIN di bawah 10 aksara seperti ekspornya: blob modern ber-PIN pendek buatan luar tidak lagi bisa dibuka, sementara cadangan lama tetap memakai batas lamanya.
 
 - Cap penjadwalan terakhir kini dipulihkan bila pemasangan pekerjaan gagal, jadi jendela pemulihan-diri 10 menit tidak lagi bergeser oleh penjadwalan yang sebenarnya tidak pernah terjadi.
