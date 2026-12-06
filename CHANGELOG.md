@@ -36,6 +36,8 @@
 
 - Gerbang blokir kredensial kini fail-closed bila baca prefs melempar: `isAuthBlocked()`/`isPollBlocked()` sebelumnya mengembalikan `false` saat pembacaan `credentialError` gagal, sehingga blokir 401/403 dianggap tidak ada dan pengiriman diteruskan dengan kredensial mati (request gagal berulang, risiko rate-limit 429); kini kegagalan baca dianggap blokir masih berlaku.
 
+- `persistLocked()` tidak lagi mengembalikan `true` saat tulis antrean masih tertunda debounce 2 detik (atau ditunda dari benang utama): sebelumnya `addMessage()`/`addMessagesPerItemDetailed()` menganggap pesan terpersist padahal baru hidup di memori, sehingga mati proses dalam jendela 2 detik menghilangkan pesan — termasuk pesan prioritas — tanpa jejak. Kini tulis tertunda dilaporkan gagal (arah gagal aman seperti #778/#1633: pemanggil mencoba lagi dan pesan bisa terkirim ganda, bukan hilang); drain tetap menulis snapshot tertundanya, dan semua pemanggil internal `force=true` tidak berubah.
+
 - Penghapusan selama mode volatile kini tetap berlaku sesudah upgrade ke persisten: `MemoryPrefs` mencatat kunci yang di-`remove()` (dan `clear()`), dan `upgradeToPersistent()` membuang kunci-kunci itu dari gabungan — sebelumnya rahasia restore yang dihapus saat KeyStore gagal bangkit lagi dari store terenkripsi lama begitu KeyStore pulih. Kunci yang tak pernah disentuh selama volatile tetap selamat dari store lama, jadi tradeoff #942 (kehilangan penghapusan lebih aman daripada kehilangan kredensial) tetap berlaku: yang hilang hanyalah penghapusan yang memang diminta; tulis ulang sesudah hapus membatalkan penghapusan itu.
 
 ## [1.6.715] - 2026-12-06

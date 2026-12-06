@@ -433,6 +433,10 @@ class MessageQueue private constructor(context: Context) {
     // masa tenang tetap sinkron; ledakan tambah di dalam jendela 2 detik
     // digabung menjadi satu tulis drain yang dijamin tertulis (dirty +
     // retry sampai berhasil), bukan satu tulis penuh paksa per pesan.
+    // Tulis yang masih tertunda di debounce / benang utama kini
+    // dilaporkan false (issue #2257): drain tetap menulisnya, tetapi
+    // true hanya bila sudah tercakram — kematian proses dalam jendela
+    // tunda tidak lagi terbaca sukses oleh pemanggil.
     // Setengah kontrak eviksi tidak berubah. Semantik lama "satu selamat
     // = true" membuat pemanggil menandai seluruh batch berhasil —
     // notifikasi yang tereviksi tertandai sudah diteruskan dan potongan
@@ -1337,7 +1341,13 @@ class MessageQueue private constructor(context: Context) {
             pendingSnapshot = version to ArrayList(queue)
             persistDirty = true
             schedulePersistLocked()
-            return true
+            // Audit 2257: tulis masih tertunda di debounce —
+            // laporkan false, bukan true: kematian proses
+            // dalam jendela 2 detik menghilangkan pesan yang
+            // pemanggil kira sudah terpersist. Menunggu tulis
+            // selesai di sini tak bisa: drain butuh kunci
+            // yang sedang dipegang pemanggil.
+            return false
         }
         lastPersistAt = now
         persistDirty = false
@@ -1346,7 +1356,9 @@ class MessageQueue private constructor(context: Context) {
             pendingSnapshot = version to ArrayList(queue)
             persistDirty = true
             schedulePersistLocked()
-            return true
+            // Audit 2257: sama seperti jalur debounce —
+            // tulis yang ditunda ke drain bukan persist.
+            return false
         }
         val saved = writeSnapshot(prefs, ArrayList(queue), version, replaceBackup)
         if (saved) {
