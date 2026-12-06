@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan inisialisasi dasar aplikasi kini dibiarkan naik, bukan ditelan lalu inisialisasi dilanjutkan di atas fondasi yang setengah jadi.
+
 - Kegagalan klaim dedupe peristiwa paket kini dicoba ulang sekali lalu gagal-tertutup dan tercatat: peringatan pasang/hapus aplikasi tidak lagi bisa ganda dari beberapa instance saat klaimnya terganggu.
 
 - Peringatan admin-perangkat-dimatikan kini memakai context aplikasi yang ditangkap sebelum pekerjaan asinkron dimulai, konsisten dengan jalur peringatan lain di berkas yang sama.

@@ -13,11 +13,11 @@ class ParentalMonitorApp : Application() {
     }
 
     override fun onCreate() {
-        try {
-            super.onCreate()
-        } catch (e: Exception) {
-            android.util.Log.e("ParentalMonitorApp", "super.onCreate failed", e)
-        }
+        // super.onCreate yang gagal TIDAK ditelan (issue
+        // #2217): melanjutkan inisialisasi di atas
+        // Application yang setengah jadi lebih berbahaya
+        // daripada membiarkan kegagalan fondasi ini naik.
+        super.onCreate()
         try {
             CrashReporter.install(this)
         } catch (e: Exception) {
