@@ -85,7 +85,13 @@ class BootRestartWorker(
     override suspend fun doWork(): Result {
         if (activeRuns.getAndIncrement() > 0) {
             activeRuns.decrementAndGet()
-            return Result.success()
+            // Bukan success (issue #2212): run ini tak
+            // mengerjakan apa-apa — menjawab sukses
+            // mencatat maksudnya terpenuhi padahal run
+            // pertama bisa saja gagal/retry sesudahnya.
+            // Retry membuat maksud run ini dinilai ulang
+            // sesudah run pertama selesai.
+            return Result.retry()
         }
         try {
             return try {

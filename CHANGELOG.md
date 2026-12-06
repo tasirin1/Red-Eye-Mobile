@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Run pekerja penghidup yang tumpang tindih kini menjawab coba-lagi, bukan sukses: maksudnya tidak lagi tercatat terpenuhi padahal ia tidak memeriksa apa pun dan run pertama bisa gagal sesudahnya.
+
 - Kegagalan memasang status foreground pada pekerja penghidup kini tercatat: penyebab asli penolakan start dari latar di Android 14+ tidak lagi hilang tanpa jejak.
 
 - Pada perangkat yang belum selesai diatur, alarm penjaga yang terpasang saat boot kini langsung dibatalkan lagi: tidak ada alarm tak berguna yang tertinggal sampai pekerja kebetulan berjalan.
