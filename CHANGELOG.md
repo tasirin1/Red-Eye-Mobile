@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Jalur tombol menu x: kini hanya meneruskan perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini.
+
 - Penopengan OTP kini menutup token campuran sampai 64 aksara dan kode huruf-saja khas verifikasi: keduanya tidak lagi diteruskan utuh ke Telegram walau penopengan aktif.
 
 - Penopengan kode verifikasi bergrup kini menutup sampai 8 segmen: kode 5 grup atau lebih tidak lagi tertopeng sebagian dengan ekornya bocor utuh ke Telegram.

@@ -41,6 +41,14 @@ sealed class MenuCallback {
         // teksnya dibangun ulang penuh tiap penyegaran.
         val REFRESH_COMMANDS = setOf("status", "battery", "storage", "location", "lastcalls", "lastsms", "lastnotify", "track", "screentime", "uptime")
 
+        // Daftar putih jalur "x:" (issue #2230): kepala
+        // perintah yang benar-benar diterbitkan tombol
+        // menu sendiri. Jalur ini dulu meneruskan perintah
+        // arbitrer apa pun ke Run — dispatch layanan memang
+        // masih melewati gerbang owner/chat, tetapi parser
+        // tak boleh jadi jalur suntik callback_data bebas.
+        val X_COMMANDS = setOf("alertness", "apps", "audit", "brief", "checkdead", "cleanup", "clearqueue", "contacts", "driving", "emergency", "flush", "lastnotify", "lock", "logout", "lost", "perms", "recover", "restart", "restore", "shotperm", "smsconfirm", "storage", "track", "uptime", "version")
+
         // Sengaja tidak private (issue #903): uji mengunci tiap
         // nilai peta ini ke kepala perintah yang hidup di
         // CommandSuggest.KNOWN_COMMANDS — persis jalan lolosnya
@@ -108,7 +116,10 @@ sealed class MenuCallback {
             if (raw == "reshot") return JepretUlang("s")
             if (raw.startsWith("x:")) {
                 val command = perintah(raw.removePrefix("x:"))
-                return if (command.isEmpty()) null else Run(command)
+                if (command.isEmpty()) return null
+                // Hanya kepala perintah dalam daftar putih
+                // tombol menu (issue #2230).
+                return if (command.substringBefore(' ') in X_COMMANDS) Run(command) else null
             }
             if (raw.startsWith("tg:")) {
                 val isi = raw.removePrefix("tg:")
