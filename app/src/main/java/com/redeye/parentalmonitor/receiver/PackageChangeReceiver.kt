@@ -83,10 +83,21 @@ class PackageChangeReceiver : BroadcastReceiver() {
         // Dedupe antar-instance (issue #1413): hanya klaim
         // pertama yang mengantre; salinan siaran yang sama
         // dari instance manifest/dinamis lain dilewati.
+        // Kegagalan klaim TIDAK lagi fail-open (issue
+        // #2216): dulu exception diklaim=true sehingga
+        // dedupe terlewati dan alert bisa ganda dari
+        // beberapa instance. Kini klaim dicoba ulang
+        // sekali; tetap gagal berarti peristiwa dilewati
+        // (fail-closed) dan tercatat.
         val diklaim = try {
             prefs.claimPackageEvent(action, pkg, System.currentTimeMillis())
         } catch (_: Exception) {
-            true
+            try {
+                prefs.claimPackageEvent(action, pkg, System.currentTimeMillis())
+            } catch (e: Exception) {
+                android.util.Log.w("PackageChangeReceiver", "Klaim dedupe peristiwa paket gagal: ${e.message}")
+                false
+            }
         }
         if (!diklaim) return
         try {

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan klaim dedupe peristiwa paket kini dicoba ulang sekali lalu gagal-tertutup dan tercatat: peringatan pasang/hapus aplikasi tidak lagi bisa ganda dari beberapa instance saat klaimnya terganggu.
+
 - Peringatan admin-perangkat-dimatikan kini memakai context aplikasi yang ditangkap sebelum pekerjaan asinkron dimulai, konsisten dengan jalur peringatan lain di berkas yang sama.
 
 - Bila jumlah percobaan PIN salah tak terbaca, laporan ke pemilik kini jujur menyebut jumlahnya tak terbaca — bukan lagi mengklaim 0 percobaan pada peristiwa gagal buka kunci sungguhan.
