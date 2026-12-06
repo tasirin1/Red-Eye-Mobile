@@ -15132,7 +15132,16 @@ class MonitoringService : Service() {
                     // kelas yang sama dengan jalur jeda #1867.
                     simpanTujuanMedia(audioFile, chatTujuan)
                     try {
-                        messageQueue.addMessage("\u26A0\uFE0F Rekaman terputus di tengah (layanan dibatalkan/dihentikan). Berkas disimpan untuk dikirim otomatis; durasinya mungkin lebih pendek dari ${seconds} dtk yang diminta.")
+                        // Fase dibedakan (issue #2173): berkas
+                        // yang SUDAH final saat pembatalan
+                        // berarti rekaman selesai penuh dan
+                        // yang terputus hanya unggahnya — kabar
+                        // "terputus di tengah" menyesatkan
+                        // diagnosis pemilik.
+                        messageQueue.addMessage(
+                            if (ready) "\u26A0\uFE0F Unggah rekaman terputus (layanan dibatalkan/dihentikan). Rekamannya utuh ${seconds} dtk dan disimpan untuk dikirim otomatis."
+                            else "\u26A0\uFE0F Rekaman terputus di tengah (layanan dibatalkan/dihentikan). Berkas disimpan untuk dikirim otomatis; durasinya mungkin lebih pendek dari ${seconds} dtk yang diminta."
+                        )
                         MessageScheduler.scheduleMessageSend(this)
                     } catch (_: Exception) {
                     }

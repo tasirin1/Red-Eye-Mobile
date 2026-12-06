@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Bila layanan berhenti saat rekaman sudah selesai dan tinggal diunggah, kabar ke pemilik kini menyebut unggahnya yang terputus dan rekamannya utuh — bukan lagi rekaman terputus di tengah yang menyesatkan.
+
 - Bila keadaan jaringan sesaat tak terbaca (mis. saat berpindah Wi-Fi ke seluler), jaringan kini dianggap terukur: media ditahan dulu daripada langsung terunggah menghabiskan kuota seluler.
 
 - Penanda probe perubahan basis data kini ditulis hanya sesudah kueri probe benar-benar selesai: satu kegagalan penyedia pada siklus probe tidak lagi menelan deteksi pemulihan basis selama 15 menit.
