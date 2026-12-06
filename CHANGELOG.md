@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penantian kunci data oleh sinkron awal kini bertenggat: cek rutin yang menggantung tidak lagi menahan sinkron awal dan jadwal coba-ulangnya tanpa batas.
+
 - Pendaftaran sensor gerak patroli kini ditandai terdaftar hanya sesudah benar-benar berhasil (atau sensor terbukti tak ada): satu kegagalan sesaat tidak lagi mematikan gerbang hemat daya itu seumur proses.
 
 - Catatan restore tertahan yang rusak kini dibersihkan pada start berikutnya dan tercatat di audit, bukan gagal senyap berulang di setiap start seumur data aplikasi.

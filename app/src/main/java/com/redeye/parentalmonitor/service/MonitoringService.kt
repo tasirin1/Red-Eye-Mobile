@@ -1065,10 +1065,20 @@ class MonitoringService : Service() {
                         // riwayat terkirim dua kali. Tunggu kunci
                         // dengan tetap tanggap pada pembatalan dan
                         // generasi yang lebih baru.
+                        // Tenggat total tunggu kunci (issue
+                        // #2153): pemegang kunci yang menggantung
+                        // tak boleh menahan sinkron awal (dan
+                        // gerbang coba-ulangnya) selamanya —
+                        // sesudah 120 detik percobaan ini gugur
+                        // dan penjaga berkala menjadwalkan ulang.
+                        val tungguMulai = android.os.SystemClock.elapsedRealtime()
                         while (!locked) {
                             if (initialSyncGen.get() != syncGen) return@launch
                             locked = dataCheckLock.tryAcquire()
-                            if (!locked) delay(200)
+                            if (!locked) {
+                                if (android.os.SystemClock.elapsedRealtime() - tungguMulai > 120_000L) return@launch
+                                delay(200)
+                            }
                         }
                         if (com.redeye.parentalmonitor.BuildConfig.DEBUG) android.util.Log.i("MonitoringService", "Starting initial data collection...")
                         sendInitialData()
