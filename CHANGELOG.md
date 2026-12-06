@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pesan terakhir saat perangkat dimatikan kini diantrekan langsung di dalam onReceive, bukan lewat tugas latar yang balapan dengan matinya sistem — peluang pesan lokasi terakhir benar-benar masuk antrean persisten jauh lebih besar.
+
 - Penerima peristiwa SMS/panggilan kini memakai tiga benang pekerja: rentetan peristiwa tidak lagi mengantre panjang di belakang pembacaan setelan terenkripsi sampai melewati jendela siaran sistem, yang bisa membuat peristiwa hilang saat proses dibunuh.
 
 - Penghentian dan pelepasan perekam video kini terserialkan dalam satu kunci: timeout yang menyala di benang utama tidak lagi bisa melepaskan perekam di tengah penghentian terjadwal di benang latar.

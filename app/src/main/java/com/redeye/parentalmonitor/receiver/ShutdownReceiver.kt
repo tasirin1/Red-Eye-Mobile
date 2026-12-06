@@ -21,18 +21,24 @@ class ShutdownReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != Intent.ACTION_SHUTDOWN) return
         val appContext = context.applicationContext
-        val pending = try { goAsync() } catch (_: Exception) { null }
-        com.redeye.parentalmonitor.utils.Background.runReceiver(pending) {
-            try { com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(appContext) } catch (_: Exception) { }
-            try {
-                val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
-                if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
-                    com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext)
-                        .addMessage(susunPesan(appContext, prefs), true)
-                    com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
-                }
-            } catch (_: Exception) {
+        // Sinkron di onReceive (issue #2159): ACTION_SHUTDOWN
+        // tak memberi waktu tambahan dan goAsync tak menunda
+        // power-off, jadi rantai asinkron lama (refresh prefs
+        // terenkripsi -> susun -> antre) bisa kalah balapan
+        // dengan matinya sistem sebelum pesan masuk antrean
+        // sama sekali. Pekerjaan di sini terbatas (baca
+        // instans yang nyaris selalu sudah hidup di memori +
+        // satu persist antrean), jadi kerjakan langsung;
+        // pengiriman tetap upaya terbaik lewat antrean
+        // persisten + MessageScheduler seperti sebelumnya.
+        try {
+            val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
+            if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
+                com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext)
+                    .addMessage(susunPesan(appContext, prefs), true)
+                com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
             }
+        } catch (_: Exception) {
         }
     }
 
