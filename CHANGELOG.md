@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Layanan kamera kini selalu menyimpan context aplikasi: context Activity dari pemanggil tidak lagi teretensi seumur objek dan membocorkan Activity.
+
 - Rekaman video berdurasi nol atau negatif kini ditolak sejak awal dengan pesan jelas, bukan dimulai lalu dibuang sebagai kegagalan berhenti terlalu dini.
 
 - Kegagalan memasang listener frame metering kamera kini tercatat di log, jadi jepretan yang berjalan lambat lewat jalur cadangan punya penjelasan yang terlihat.

@@ -14,7 +14,12 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import com.redeye.parentalmonitor.utils.TimeFmt
 
-class CameraService(private val context: Context) {
+class CameraService(context: Context) {
+
+    // Dinormalkan ke applicationContext (issue #2206):
+    // context Activity yang diteruskan pemanggil tak
+    // boleh teretensi seumur objek layanan kamera ini.
+    private val context: Context = context.applicationContext
 
     @Volatile
     private var cameraDevice: CameraDevice? = null
