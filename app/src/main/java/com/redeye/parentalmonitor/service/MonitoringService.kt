@@ -367,6 +367,12 @@ class MonitoringService : Service() {
     private val restoreLock = Any()
     @Volatile
     private var restoreApplying = false
+    // Penanda batal restore (issue #2141): dinaikkan oleh
+    // jalur /restore batal di bawah restoreLock. Validasi
+    // jaringan fase-1 lama, jadi nomor urut yang berubah
+    // selama validasi berarti pemilik sudah membatalkan —
+    // sesi konfirmasi tak boleh dipasang lagi.
+    private var restoreCancelSeq = 0L
     private val offsetPersistLock = Any()
     private val heldPhotosLock = Any()
     private val heldEntriesCacheLock = Any()
@@ -5511,6 +5517,7 @@ class MonitoringService : Service() {
             synchronized(restoreLock) {
                 had = pendingRestore != null
                 pendingRestore = null
+                restoreCancelSeq++
                 applying = restoreApplying
                 try {
                     preferencesManager.restoreConfirmedJson = ""
@@ -5814,6 +5821,7 @@ class MonitoringService : Service() {
             sendToTelegram("⚠️ Backup ini format lama (REDEYE1) yang perlindungannya lebih lemah — bila berkasnya pernah tersebar, kredensial di dalamnya bisa ditebak luring. Sesudah restore, ganti PIN akses dan pertimbangkan token bot baru, lalu buat backup baru.")
         }
         val restoreEpoch = ownerEpoch
+        val cancelSeqAwal = synchronized(restoreLock) { restoreCancelSeq }
         if (!validateRestoreTarget(data)) {
             audit("restore validasi gagal", "private")
             return
@@ -5823,7 +5831,37 @@ class MonitoringService : Service() {
             return
         }
         val confirm = PendingRestore(RESTORE_STAGE_CONFIRM)
-        pendingRestore = confirm
+        // Pasang sesi + simpan catatan persisten di bawah
+        // restoreLock yang sama dengan jalur batal (issue
+        // #2141): batal yang datang selama validasi menaikkan
+        // restoreCancelSeq, jadi pemasangan di sini gugur;
+        // batal yang datang sesudah ruas ini melepas kunci
+        // membersihkan sesi + catatan yang sudah terpasang.
+        var dibatalkanSaatValidasi = false
+        var tersimpanRestore = false
+        synchronized(restoreLock) {
+            if (restoreCancelSeq != cancelSeqAwal) {
+                dibatalkanSaatValidasi = true
+            } else {
+                pendingRestore = confirm
+                tersimpanRestore = try {
+                    val jsonRestore = org.json.JSONObject()
+                        .put("token", data.token).put("chat", data.chatId)
+                        .put("interval", data.syncInterval).put("camera", data.cameraInterval)
+                        .put("owner", data.ownerId).put("accessPin", data.accessPin)
+                        .put("baru", data.newerVersion).put("pinGugur", data.pinDropped)
+                        .put("legacy", data.legacy).put("epoch", restoreEpoch).toString()
+                    preferencesManager.saveRestoreConfirmed(jsonRestore, System.currentTimeMillis() + RESTORE_CANCEL_WINDOW_MS)
+                } catch (_: Exception) {
+                    false
+                }
+            }
+        }
+        if (dibatalkanSaatValidasi) {
+            audit("restore dibatalkan saat validasi", "private")
+            sendToTelegram("Pemulihan dibatalkan.")
+            return
+        }
         // Persistensi jendela batal (issue #1534): data
         // tervalidasi + tenggat disimpan agar proses yang
         // mati di tengah jendela tidak menggugurkan
@@ -5836,17 +5874,7 @@ class MonitoringService : Service() {
         // restart proses di dalam jendela akan
         // menggugurkannya — janji #1534 tak boleh
         // mengklaim ketahanan yang tak ada.
-        val tersimpan = try {
-            val jsonRestore = org.json.JSONObject()
-                .put("token", data.token).put("chat", data.chatId)
-                .put("interval", data.syncInterval).put("camera", data.cameraInterval)
-                .put("owner", data.ownerId).put("accessPin", data.accessPin)
-                .put("baru", data.newerVersion).put("pinGugur", data.pinDropped)
-                .put("legacy", data.legacy).put("epoch", restoreEpoch).toString()
-            preferencesManager.saveRestoreConfirmed(jsonRestore, System.currentTimeMillis() + RESTORE_CANCEL_WINDOW_MS)
-        } catch (_: Exception) {
-            false
-        }
+        val tersimpan = tersimpanRestore
         if (!tersimpan) audit("restore gagal disimpan persisten", "private")
         audit("restore validasi lolos", "private")
         sendToTelegram(

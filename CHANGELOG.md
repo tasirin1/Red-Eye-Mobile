@@ -1,5 +1,8 @@
 ## [Unreleased]
 
+### Fixed
+
+- Balapan batal /restore ditutup: pembatalan yang dikirim pemilik selama validasi jaringan backup berjalan kini benar-benar menggugurkan restore — sesi konfirmasi dan catatan persistennya tidak lagi dipasang sesudahnya, dan pemilik menerima jawaban batal yang jujur.
 ## [1.6.713] - 2026-11-14
 
 ### Added
