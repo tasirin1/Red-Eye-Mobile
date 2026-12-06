@@ -630,6 +630,12 @@ class MonitoringService : Service() {
         @Volatile
         private var allAppsCacheAt = 0L
         private var allAppsCacheWriteSeq = 0L
+        // Kunci pindai tunggal daftar aplikasi (issue
+        // #2161): pindai penuh diserialkan dan cache dinilai
+        // ulang di dalamnya, jadi pemanggil bersamaan kedua
+        // memakai hasil segar pemanggil pertama, bukan
+        // membayar pindai penuhnya sendiri.
+        private val appsScanLock = Any()
         // Cache pasangan (label, paket) pindai launcher
         // untuk resolusi nama aplikasi (issue #1930):
         // disiplin yang sama dengan dua cache di atas —
@@ -6437,7 +6443,14 @@ class MonitoringService : Service() {
         val cached = snapshot.first
         if (cached.isNotEmpty() && android.os.SystemClock.elapsedRealtime() - snapshot.second < 10 * 60_000L) return Pair(cached.take(limit.coerceIn(1, 200)), cached.size)
         val startStamp = synchronized(appsCacheLock) { appsCacheGen.get() to allAppsCacheWriteSeq }
-        val fresh = allAppsFresh()
+        // Di dalam kunci pindai, nilai cache sekali lagi
+        // (issue #2161): pemanggil yang mengantre di kunci
+        // ini kemungkinan besar menemukan cache yang baru
+        // disegarkan pemanggil sebelumnya.
+        val fresh = synchronized(appsScanLock) {
+            val snap2 = synchronized(appsCacheLock) { allAppsCache to allAppsCacheAt }
+            if (snap2.first.isNotEmpty() && android.os.SystemClock.elapsedRealtime() - snap2.second < 10 * 60_000L) snap2.first else allAppsFresh()
+        }
         if (fresh.isNotEmpty()) {
             synchronized(appsCacheLock) {
                 if (appsCacheGen.get() == startStamp.first && allAppsCacheWriteSeq == startStamp.second) {

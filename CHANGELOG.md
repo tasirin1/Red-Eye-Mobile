@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pindaian penuh daftar aplikasi kini diserialkan dalam satu kunci dan cache dinilai ulang di dalamnya: beberapa perintah /apps bersamaan tidak lagi masing-masing membayar pindai penuh seluruh aplikasi terpasang.
+
 - Jendela jeda pengingat kegagalan auth kini diklaim secara atomik: dua kegagalan yang dilaporkan bersamaan tidak lagi sama-sama lolos memasang pengingat, sementara kegagalan memasang tetap mengembalikan jendelanya.
 
 - Perintah pengubah/sensitif tanpa cap waktu kini dianggap basi dan ditolak: perlindungan anti-putar-ulang tidak lagi lolos total hanya karena cap waktu perintah kosong.
