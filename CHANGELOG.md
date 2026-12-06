@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Jeda menunggu kestabilan penyimpanan terenkripsi kini tidak lagi menahan kunci upgrade: penyimpanan kredensial dan pembukaan ulang penyimpanan tidak ikut membeku selama jeda itu.
+
 - Pencatatan lockout PIN/kode kini menilai hasil simpannya dan mencoba sekali lagi bila gagal tulis, agar kunci anti-tebakan tidak hanya hidup di ingatan lalu lenyap saat aplikasi mati.
 
 - Bila layanan berhenti saat rekaman sudah selesai dan tinggal diunggah, kabar ke pemilik kini menyebut unggahnya yang terputus dan rekamannya utuh — bukan lagi rekaman terputus di tengah yang menyesatkan.

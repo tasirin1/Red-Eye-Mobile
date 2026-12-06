@@ -71,20 +71,26 @@ class PreferencesManager(context: Context) {
 
     fun upgradeToPersistent(): Boolean {
         if (storageEncrypted) return true
-        synchronized(upgradeLock) {
-            if (storageEncrypted) return true
-            for (attempt in 1..UPGRADE_ATTEMPTS) {
+        // Tidur antar-percobaan di LUAR upgradeLock (issue
+        // #2181): kunci hanya dipegang selama satu percobaan
+        // sungguhan, jadi reopenStorage/penyimpanan
+        // kredensial tak ikut membeku selama jeda stabilitas
+        // KeyStore. Keadaan dinilai ulang di dalam kunci
+        // pada tiap percobaan.
+        for (attempt in 1..UPGRADE_ATTEMPTS) {
+            val result = synchronized(upgradeLock) {
+                if (storageEncrypted) return UpgradeResult.SUCCESS
                 if (attempt > 1) {
                     resetCachedMasterKey()
                 }
-                val result = attemptUpgradeToPersistent()
-                if (result == UpgradeResult.SUCCESS) return true
-                if (result == UpgradeResult.UNSTABLE && attempt < UPGRADE_ATTEMPTS) {
-                    try { Thread.sleep(150L) } catch (_: InterruptedException) { }
-                }
+                attemptUpgradeToPersistent()
             }
-            return false
+            if (result == UpgradeResult.SUCCESS) return true
+            if (result == UpgradeResult.UNSTABLE && attempt < UPGRADE_ATTEMPTS) {
+                try { Thread.sleep(150L) } catch (_: InterruptedException) { }
+            }
         }
+        return false
     }
 
     private fun syncPrefsInto(from: SharedPreferences?, to: SharedPreferences, state: Map<String, Any?>): Boolean {
