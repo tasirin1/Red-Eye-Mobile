@@ -29,7 +29,11 @@ jobs:
   verifikasi:
     name: Cek path yang berubah
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 180 (bukan 30): sama seperti job verifikasi di build.yml — push tag
+    # rilis memindai seluruh rentang antar-rilis per commit; rentang
+    # maraton Audit-201 terbukti menembus 30 menit (run 47614369914
+    # cancelled pas 30 menit).
+    timeout-minutes: 180
     permissions:
       contents: read
     steps:

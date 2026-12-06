@@ -25,7 +25,11 @@ jobs:
   verifikasi:
     name: Cek path yang berubah
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    # 180 (bukan 30): pada push tag rilis, BASE = tag sebelumnya sehingga
+    # seluruh rentang antar-rilis dipindai per commit — maraton Audit-201
+    # (±100 commit) terbukti menembus 30 menit dan membatalkan rilis
+    # v1.6.714 (run 47614369959: job pas 30 menit lalu cancelled).
+    timeout-minutes: 180
     permissions:
       contents: read
     steps:

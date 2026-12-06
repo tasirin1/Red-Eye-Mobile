@@ -4,6 +4,8 @@
 
 ### Fixed
 
+- Batas waktu job verifikasi path di CI dinaikkan dari 30 ke 180 menit: pada push tag rilis, seluruh rentang antar-rilis (±100 commit maraton) dipindai per commit dan terbukti menembus 30 menit sehingga rilis v1.6.714 sempat batal terbit dua kali; pemindaian kini punya ruang menyelesaikan dan rilis bisa terbit.
+
 - Foto tertahan yang terkirim lewat flush kini membawa tombol Jepret ulang/Tangkap ulang seperti kiriman langsung: fitur konsisten dan pemilik bisa menjepret ulang langsung dari pesan hasil flush.
 
 - Bila Telegram menolak edit foto secara definitif, label pengiriman ulang pada foto penggantinya kini dibersihkan: pemilik tidak lagi salah mengira ada salinan duplikat yang sampai.
