@@ -6,6 +6,8 @@
 
 - Gerbang pra-login kini fail-closed bila baca prefs gagal: gerbang kirim juga memakai cache kredensial (yang hanya diperbarui dari baca yang stabil, sama seperti gerbang perintah) sehingga sesudah logout, bila penyimpanan terenkripsi mulai gagal dibaca di tengah proses, laporan tidak lagi mengalir ke chat lama; baca yang melempar pun mengunci, bukan meloloskan.
 
+- Foto dan jejak lokasi tidak lagi dikumpulkan pra-login: pemotretan otomatis (loop kamera, patroli, alert admin) ditahan bila owner belum login, dan titik jejak lokasi tidak lagi direkam ke `trail24` pra-login — foto/jejak dari masa logout tidak lagi terkirim sekaligus ke siapa pun yang login berikut. Perintah owner (`/photo`, `/hilang`, `/darurat`, `/lokasi`) tidak berubah karena hanya jalan saat sudah login; antrean offline foto yang dijepret saat login tetap jalan.
+
 - Jalur tombol menu x: kini hanya meneruskan lagi perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini (regresi #2230, dipulihkan).
 
 - Penilaian mode aman kini menjepit lagi cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun (regresi #2227, dipulihkan).

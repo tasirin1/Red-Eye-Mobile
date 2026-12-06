@@ -10592,6 +10592,14 @@ class MonitoringService : Service() {
     }
 
     private fun rememberSentLatLon(lat: Double, lon: Double, accuracyM: Float = -1f) {
+        // Audit 2245: jangan rekam jejak lokasi pra-login —
+        // titik yang direkam sesudah logout tersimpan di
+        // trail24 lalu terkirim ke siapa pun yang login
+        // berikut. Satu gerbang di sini menutup semua
+        // perekam otomatis (patroli, fallback pagar,
+        // curfew) sekaligus; perintah owner (/hilang,
+        // /darurat, /lokasi) hanya jalan saat sudah login.
+        if (awaitingOwnerLogin()) return
         try {
             synchronized(prefsRmwLock) {
                 val now = System.currentTimeMillis()
@@ -12966,6 +12974,14 @@ class MonitoringService : Service() {
     }
 
     private fun photoPreconditions(reportResult: Boolean): Boolean {
+        // Audit 2245: jangan kumpulkan foto pra-login —
+        // foto yang dijepret sesudah logout akan KEPT lalu
+        // terkirim ke siapa pun yang login berikut. Sama
+        // seperti laporan teks/SMS yang DROPPED pra-login.
+        if (awaitingOwnerLogin()) {
+            reportPhotoResult(reportResult, "Belum login — foto ditahan sampai owner login lagi.")
+            return false
+        }
         if (NetworkUtils.isAuthBlocked(preferencesManager)) {
             reportPhotoResult(reportResult, "Token ditolak — foto ditahan sampai token diperbaiki di Setup.")
             return false
