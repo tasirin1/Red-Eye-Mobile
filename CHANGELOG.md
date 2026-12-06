@@ -32,6 +32,8 @@
 
 - Daftar redaksi laporan crash kini mencakup kode pairing 6 digit, owner user ID, dan chat ID migrasi: sebelumnya pesan exception yang memuat ketiganya terkirim utuh ke chat owner lewat `crash_pending.txt`. Kode pairing dibaca lewat `peekOwnerPairCode()` baru (baca-saja, tanpa membuat kode seperti `ensure*`); owner ID 0 (belum login) dikosongkan agar redaksi tidak menutupi setiap angka 0; chat ID migrasi diekstrak dari teks laporan itu sendiri (`extractMigratedChatIdForRedaction`, hanya untuk redaksi — adopsi tetap memakai JSON terstruktur seperti #2243).
 
+- Adopsi Chat ID owner yang tersinkron kini membersihkan catatan restore terkonfirmasi (`restore_confirmed_json`/`_deadline`): sebelumnya restore yang sudah dikonfirmasi pemilik bisa diterapkan sesudah grup bermigrasi ke supergrup dan mengembalikan chat ID lama yang sudah mati, sehingga laporan monitoring hilang senyap ke chat mati.
+
 - Penghapusan selama mode volatile kini tetap berlaku sesudah upgrade ke persisten: `MemoryPrefs` mencatat kunci yang di-`remove()` (dan `clear()`), dan `upgradeToPersistent()` membuang kunci-kunci itu dari gabungan — sebelumnya rahasia restore yang dihapus saat KeyStore gagal bangkit lagi dari store terenkripsi lama begitu KeyStore pulih. Kunci yang tak pernah disentuh selama volatile tetap selamat dari store lama, jadi tradeoff #942 (kehilangan penghapusan lebih aman daripada kehilangan kredensial) tetap berlaku: yang hilang hanyalah penghapusan yang memang diminta; tulis ulang sesudah hapus membatalkan penghapusan itu.
 
 ## [1.6.715] - 2026-12-06

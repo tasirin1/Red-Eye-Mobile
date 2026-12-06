@@ -2010,6 +2010,13 @@ class PreferencesManager(context: Context) {
         if (ownerId == 0L || newChatId.isEmpty()) return false
         return try {
             synchronized(credentialLock) {
+                // Audit 2255: adopsi chat owner membatalkan
+                // catatan restore tertahan — restore yang
+                // sudah dikonfirmasi membawa chat lama, dan
+                // bila diterapkan sesudah migrasi ia menimpa
+                // chat hasil migrasi dengan chat yang sudah
+                // mati. Pola yang sama seperti simpan
+                // kredensial (issue #1600).
                 val editor = sharedPreferences.edit()
                     .putLong(KEY_OWNER_ID, ownerId)
                     .putString(KEY_CHAT_ID, newChatId)
@@ -2018,6 +2025,8 @@ class PreferencesManager(context: Context) {
                     .putString(KEY_CRED_ERROR, "")
                     .putLong(KEY_CRED_ERROR_AT, 0L)
                     .putLong(KEY_CRED_ERROR_ELAPSED, 0L)
+                    .putString(KEY_RESTORE_CONFIRMED_JSON, "")
+                    .putLong(KEY_RESTORE_CONFIRMED_DEADLINE, 0L)
                 if (ownerId != ownerUserId || newChatId != chatId) bumpCredentialGeneration(editor)
                 // Commit yang membersihkan kode pasangan wajib
                 // terserialkan dengan ensureOwnerPairCode
