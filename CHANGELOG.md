@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penggantian loop polling perintah kini atomik: dua pemanggilan bersamaan tidak lagi bisa menyalakan dua loop polling yang memperebutkan getUpdates bot yang sama (konflik 409 dan proses update ganda).
+
 - Tombol menu Jalankan kini menolak penekan yang bukan pemilik secara eksplisit, sama seperti semua tombol menu lain — tidak lagi hanya bersandar pada gerbang awal yang bersyarat.
 
 - Stempel jeda patroli tidak lagi ditulis bila jepretan foto putaran itu gugur oleh gangguan (mis. kamera sibuk): putaran berikutnya tidak lagi tertunda satu interval penuh untuk foto yang tidak pernah terambil.

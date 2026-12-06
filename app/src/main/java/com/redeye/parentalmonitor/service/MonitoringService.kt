@@ -292,6 +292,10 @@ class MonitoringService : Service() {
     private var cameraJob: Job? = null
     @Volatile
     private var commandJob: Job? = null
+    // Kunci tukar job polling (issue #2145): baca-banding-
+    // tulis commandJob wajib atomik agar dua pemanggil
+    // bersamaan tak sama-sama start() job LAZY berbeda.
+    private val commandJobLock = Any()
     @Volatile
     private var initialSyncJob: Job? = null
     @Volatile
@@ -3146,8 +3150,11 @@ class MonitoringService : Service() {
         // memanggil fungsi ini tanpa membatalkan lebih dulu;
         // job macet yang masih di tengah long-poll akan
         // bertabrakan getUpdates dengan job baru (409).
-        val jobLama = commandJob
-        commandJob = command
+        val jobLama = synchronized(commandJobLock) {
+            val lama = commandJob
+            commandJob = command
+            lama
+        }
         if (jobLama != null && jobLama !== command) jobLama.cancel()
         command.start()
     }
