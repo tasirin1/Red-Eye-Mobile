@@ -45,7 +45,7 @@ class NotificationPrivacyTest {
         assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123456"))
         assertTrue(NotificationPrivacy.shouldMask("Kode OTP Anda 123456"))
         assertFalse(NotificationPrivacy.shouldMask("Promo belanja hari ini"))
-        assertFalse(NotificationPrivacy.shouldMask("kode 123"))
+        assertFalse(NotificationPrivacy.shouldMask("antrian 123 di loket"))
     }
 
     @Test
