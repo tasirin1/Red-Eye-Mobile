@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cap penjadwalan terakhir kini dipulihkan bila pemasangan pekerjaan gagal, jadi jendela pemulihan-diri 10 menit tidak lagi bergeser oleh penjadwalan yang sebenarnya tidak pernah terjadi.
+
 - Kemajuan potongan pesan panjang dan catatan potongan tertolaknya kini ditulis dalam satu operasi terkunci: mati proses di antaranya tidak lagi menghilangkan catatan tertolak dari laporan gugur.
 
 - Pemeriksaan login-tertunda di kepala loop kirim worker kini dijaga dari gangguan baca penyimpanan: gangguan sesaat tidak lagi menggugurkan pembersihan antrean dan menyebabkan pesan terkirim dua kali.

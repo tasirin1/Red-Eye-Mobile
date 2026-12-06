@@ -71,6 +71,11 @@ object MessageScheduler {
                 }
                 updated = outstandingSends.compareAndSet(cur, cur + 1)
             }
+            // Nilai cap sebelum penulisan disimpan agar bisa
+            // dipulihkan bila enqueue gagal (issue #2186):
+            // cap palsu "ada penjadwalan berhasil" menggeser
+            // jendela skip/self-heal 10 menit.
+            val prevAppendAt = lastSendAppendAt.get()
             lastSendAppendAt.set(now)
             val requestBuilder = OneTimeWorkRequestBuilder<SendMessageWorker>()
                 .setConstraints(netConstraints)
@@ -116,6 +121,10 @@ object MessageScheduler {
                 // CAS seperti situs utama (issue #1121): pulihkan
                 // hanya penolakan yang BENAR kita pasang (#1139).
                 if (replaceDelayed && zeroInstalled) nextSendAtElapsed.compareAndSet(0L, prevReplaceMark)
+                // Cap tambah terakhir juga dipulihkan (issue
+                // #2186): enqueue gagal berarti tak ada
+                // penjadwalan baru yang berhasil.
+                lastSendAppendAt.compareAndSet(now, prevAppendAt)
                 outstandingSends.updateAndGet { if (it > 0) it - 1 else 0 }
                 throw e
             }
@@ -144,6 +153,9 @@ object MessageScheduler {
             }
             reserved = outstandingSends.compareAndSet(cur, cur + 1)
         }
+        // Nilai cap sebelum penulisan untuk pemulihan
+        // (issue #2186).
+        val prevAppendAtHeal = lastSendAppendAt.get()
         lastSendAppendAt.set(nowHeal)
         // Dideklarasikan DI LUAR try: variabel lokal yang lahir
         // di dalam blok try tidak terlihat dari catch di Kotlin
@@ -184,6 +196,9 @@ object MessageScheduler {
             // jadwal lebih baru yang diterbitkan benang lain
             // di antara terbit dan catch.
             nextSendAtElapsed.compareAndSet(publishedNextSendAt, prevNextSendAt)
+            // Cap tambah terakhir juga dipulihkan (issue
+            // #2186).
+            lastSendAppendAt.compareAndSet(nowHeal, prevAppendAtHeal)
             outstandingSends.updateAndGet { if (it > 0) it - 1 else 0 }
             if (com.redeye.parentalmonitor.BuildConfig.DEBUG) android.util.Log.w("MessageScheduler", "Schedule send failed", e)
             false
