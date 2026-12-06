@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pesan petunjuk Tap /help kini hanya masuk antrean bila pesan utama atau potongan terakhirnya benar-benar terantre — tidak ada lagi petunjuk yatim yang terkirim sendiri tanpa konteks saat pesan utamanya gugur.
+
 - Pembatalan coroutine tidak lagi ditelan di pemeriksaan SIM berubah, kabar baterai pulih, dan pencabutan blokir kamera: sinyal batal kini diteruskan ke pemanggil seperti fungsi-fungsi lain.
 
 - Batas laju /ping kini memeriksa dan mencatat dalam satu gerak atomik: dua /ping bersamaan dari pengirim yang sama tidak lagi sama-sama lolos memicu foto dan penyalaan ulang loop.

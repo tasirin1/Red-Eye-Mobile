@@ -9286,7 +9286,11 @@ class MonitoringService : Service() {
             if (permanent) return SendStatus.DROPPED
             if (queueOnFail) {
                 val queued = messageQueue.addMessage(message, queuePriority)
-                if (replyMarkup != null) messageQueue.addMessage("Tap /help untuk menampilkan tombol menu.")
+                // Petunjuk hanya bila pesan utama benar-benar
+                // terantre (issue #2170): dulu terantre tanpa
+                // syarat sehingga terkirim yatim tanpa konteks
+                // walau pesan utamanya DROPPED.
+                if (queued && replyMarkup != null) messageQueue.addMessage("Tap /help untuk menampilkan tombol menu.")
                 if (queued) MessageScheduler.scheduleMessageSend(this)
                 return if (queued) SendStatus.QUEUED else SendStatus.DROPPED
             }
@@ -9381,7 +9385,9 @@ class MonitoringService : Service() {
                 // DAN salah sebab; FAILED (persist gagal)
                 // masuk penghitung antrean-lokal sendiri.
                 repeat(perItem.count { it == com.redeye.parentalmonitor.data.MessageQueue.AddItemResult.FAILED }) { noteUnqueueableMessage() }
-                if (replyMarkup != null && failed.last() == chunks.last()) messageQueue.addMessage("Tap /help untuk menampilkan tombol menu.")
+                // Petunjuk hanya bila potongan terakhir itu
+                // sendiri terantre (issue #2170).
+                if (replyMarkup != null && failed.last() == chunks.last() && perItem.lastOrNull() == com.redeye.parentalmonitor.data.MessageQueue.AddItemResult.QUEUED) messageQueue.addMessage("Tap /help untuk menampilkan tombol menu.")
                 if (tailAnyQueued) MessageScheduler.scheduleMessageSend(this)
             }
             // Potongan yang ditolak permanen tak akan pernah
@@ -9415,7 +9421,9 @@ class MonitoringService : Service() {
                 }
                 val anyQueued = perItem.any { it == com.redeye.parentalmonitor.data.MessageQueue.AddItemResult.QUEUED }
                 repeat(perItem.count { it == com.redeye.parentalmonitor.data.MessageQueue.AddItemResult.FAILED }) { noteUnqueueableMessage() }
-                if (replyMarkup != null && failed.last() == chunks.last()) messageQueue.addMessage("Tap /help untuk menampilkan tombol menu.")
+                // Petunjuk hanya bila potongan terakhir itu
+                // sendiri terantre (issue #2170).
+                if (replyMarkup != null && failed.last() == chunks.last() && perItem.lastOrNull() == com.redeye.parentalmonitor.data.MessageQueue.AddItemResult.QUEUED) messageQueue.addMessage("Tap /help untuk menampilkan tombol menu.")
                 if (anyQueued) MessageScheduler.scheduleMessageSend(this)
                 return when {
                     anyQueued -> SendStatus.QUEUED
