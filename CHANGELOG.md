@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penopengan kode verifikasi bergrup kini menutup sampai 8 segmen: kode 5 grup atau lebih tidak lagi tertopeng sebagian dengan ekornya bocor utuh ke Telegram.
+
 - Penilaian mode aman kini menjepit cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun.
 
 - Pemotongan tumpukan laporan crash kini selalu jatuh di batas antar-laporan: gabungan yang terkirim tidak lagi terpenggal di tengah markup HTML dan ditolak Telegram.

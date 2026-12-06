@@ -25,11 +25,16 @@ object NotificationPrivacy {
     // Kode alfanumerik bergrup-strip (AB-12-CD-34): potongan per grup terlalu
     // pendek untuk kedua pola di atas sehingga kode lolos utuh (issue #660).
     // Pemisah diperluas ke titik/garis-bawah/titik-dua/campuran (issue #694).
-    private val GROUPED_CODES = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,8}(?:[-._:][\\p{L}\\p{N}]{2,8}){2,3}(?![\\p{L}\\p{N}])")
+    // Pengulangan hingga 7 (issue #2228): batas {2,3}
+    // lama hanya menutup 3-4 grup — kode 5+ segmen
+    // (AB-12-CD-34-EF-56) tertopeng sebagian dan ekornya
+    // bocor utuh karena lookahead akhir tak melarang
+    // tanda hubung sesudah grup ke-4.
+    private val GROUPED_CODES = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,8}(?:[-._:][\\p{L}\\p{N}]{2,8}){2,7}(?![\\p{L}\\p{N}])")
     // Varian pemisah spasi hanya untuk grup yang SETIAP grupnya campuran
     // huruf+angka (AB12 CD34 EF56) — grup murni berspasi (alamat
     // "RT 04 RW 05", "AB 12 CD 34") sengaja tidak ditopeng (issue #694).
-    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})(?: (?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})){2,3}(?![\\p{L}\\p{N}])")
+    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})(?: (?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})){2,7}(?![\\p{L}\\p{N}])")
 
     fun isOtp(text: String): Boolean = OTP_PATTERN.containsMatchIn(text)
 
