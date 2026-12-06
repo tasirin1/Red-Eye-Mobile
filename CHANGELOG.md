@@ -50,6 +50,8 @@
 
 - Pengiriman kini hanya dianggap berhasil bila respons benar-benar membawa `result.message_id` bilangan bulat positif (`TelegramSendPolicy.hasValidMessageId()`, dipakai `SendMessageWorker` di `sendMessage`, `sendSingleChunk`, `sendPlainFallback`, dan `sendDropNotice`): sebelumnya `ok:true` saja sudah cukup, sehingga proxy/respons palsu yang mengembalikan `200 {"ok":true}` tanpa mengirim membuat pesan dihapus dari antrean dan hilang senyap. Respons `ok:true` tanpa `message_id` yang sah kini dinilai gagal sementara — pesan dipertahankan dan dicoba lagi, bukan dihapus; pemberitahuan drop yang gagal tervalidasi kini diantrekan ulang, bukan dianggap terkirim.
 
+- Endpoint Telegram kini dikunci di ketiga klien HTTP (`TelegramUrlGuard` di `TelegramClient`, `TelegramMediaClient`, `TelegramPollClient`): request wajib `https://api.telegram.org` dengan jalur `/bot<token>/...` atau `/file/bot<token>/...`; URL di luar itu ditolak sebelum terkirim, jadi pemanggil masa depan yang keliru memakai `@Url` dari input luar tak bisa mengarahkan request ke host lain. `file_path` dari respons `getFile` kini dibersihkan lewat `NetworkUtils.sanitizeTelegramFilePath()` sebelum ditempel ke URL unduh — tiap segmen dikodekan persen (spasi jadi `%20`, `?`/`#` jadi `%3F`/`%23`), dan jalur berisi segmen kosong, `.`, `..`, garis-miring terbalik, atau karakter kontrol ditolak sehingga unduhan dibatalkan, bukan memakai jalur apa adanya; sebelumnya hanya spasi yang diganti.
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed

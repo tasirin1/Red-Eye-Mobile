@@ -298,4 +298,29 @@ object NetworkUtils {
         }
         return 5L
     }
+
+    // Audit 2262: file_path dari respons getFile
+    // Telegram dibersihkan sebelum ditempel ke URL
+    // unduh — ganti-spasi saja membiarkan `..`, `?`,
+    // dan `#` mengubah jalur/kueri yang diminta.
+    // Tiap segmen dikodekan persen per-segmen (spasi
+    // jadi %20, bukan `+`), dan jalur yang memuat
+    // segmen kosong, `.`, `..`, garis-miring
+    // terbalik, atau karakter kontrol ditolak (null)
+    // — pemanggil membatalkan unduhan, bukan memakai
+    // jalur apa adanya.
+    fun sanitizeTelegramFilePath(filePath: String?): String? {
+        if (filePath.isNullOrBlank()) return null
+        if (filePath.contains('\\')) return null
+        if (filePath.any { it.code < 0x20 || it.code == 0x7F }) return null
+        val segments = filePath.split('/')
+        if (segments.any { it.isEmpty() || it == "." || it == ".." }) return null
+        return try {
+            segments.joinToString("/") { segment ->
+                java.net.URLEncoder.encode(segment, "UTF-8").replace("+", "%20")
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
 }

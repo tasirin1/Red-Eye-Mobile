@@ -59,6 +59,26 @@ class NetworkUtilsTest {
     }
 
     @Test
+    fun jalurFileTelegramDisanitasi() {
+        // Audit 2262: ganti-spasi saja membiarkan `..`,
+        // `?`, dan `#` mengubah jalur/kueri unduhan.
+        assertEquals("documents/file_1.redeyebak", NetworkUtils.sanitizeTelegramFilePath("documents/file_1.redeyebak"))
+        assertEquals("photos/file%201.jpg", NetworkUtils.sanitizeTelegramFilePath("photos/file 1.jpg"))
+        assertEquals("a/b%3Fc%23d", NetworkUtils.sanitizeTelegramFilePath("a/b?c#d"))
+        assertEquals("a/b%25c", NetworkUtils.sanitizeTelegramFilePath("a/b%c"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("../rahasia.txt"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("documents/../../rahasia.txt"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("documents/./file.txt"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("/absolut/file.txt"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("documents//file.txt"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("documents\\file.txt"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("documents/file.txt/"))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath(null))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath(""))
+        assertNull(NetworkUtils.sanitizeTelegramFilePath("   "))
+    }
+
+    @Test
     fun migrasiChatIdDariJson() {
         assertEquals("-1001234567890", NetworkUtils.extractMigratedChatId("{\"parameters\":{\"migrate_to_chat_id\":-1001234567890}}"))
     }

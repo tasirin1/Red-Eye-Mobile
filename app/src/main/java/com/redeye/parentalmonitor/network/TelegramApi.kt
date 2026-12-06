@@ -5,6 +5,7 @@ import com.google.gson.annotations.SerializedName
 import okhttp3.ConnectionPool
 import okhttp3.ConnectionSpec
 import okhttp3.Dispatcher
+import okhttp3.Interceptor
 import okhttp3.OkHttpClient
 import retrofit2.Response
 import retrofit2.Retrofit
@@ -241,6 +242,27 @@ private object SharedNet {
     val pool = ConnectionPool(4, 1, TimeUnit.MINUTES)
 }
 
+// Audit 2262: @Url arbitrer dibatasi di ketiga
+// klien — tiap request wajib https ke api.telegram.org
+// dengan jalur /bot<token>/... atau
+// /file/bot<token>/... . Pemanggil masa depan yang
+// keliru memakai URL dari input luar ditolak di sini
+// (IOException → gagal sementara di pemanggil),
+// bukan terkirim ke host lain. Semua ~50 situs
+// panggil saat ini memakai prefix tetap itu.
+private object TelegramUrlGuard : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
+        val url = chain.request().url
+        val segments = url.pathSegments
+        val pathOk = (segments.size >= 2 && segments[0].startsWith("bot")) ||
+            (segments.size >= 3 && segments[0] == "file" && segments[1].startsWith("bot"))
+        if (url.scheme != "https" || url.host != "api.telegram.org" || !pathOk) {
+            throw java.io.IOException("URL Telegram di luar jalur sah ditolak")
+        }
+        return chain.proceed(chain.request())
+    }
+}
+
 object TelegramClient {
 
     private val okHttpClient = OkHttpClient.Builder()
@@ -250,6 +272,7 @@ object TelegramClient {
             maxRequestsPerHost = 4
         })
         .connectionPool(SharedNet.pool)
+        .addInterceptor(TelegramUrlGuard)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
@@ -285,6 +308,7 @@ object TelegramMediaClient {
             maxRequestsPerHost = 2
         })
         .connectionPool(SharedNet.pool)
+        .addInterceptor(TelegramUrlGuard)
         .connectTimeout(15, TimeUnit.SECONDS)
         // 300 dtk, BUKAN 45 dtk klien teks (issue #1232): sesudah
         // unggahan video besar selesai, pemrosesan sisi server bisa
@@ -318,6 +342,7 @@ object TelegramPollClient {
             maxRequestsPerHost = 2
         })
         .connectionPool(SharedNet.pool)
+        .addInterceptor(TelegramUrlGuard)
         .connectTimeout(15, TimeUnit.SECONDS)
         // readTimeout wajib melebihi tahan long-poll server
         // terpanjang (50 dtk, PollTiming): 45 dtk lama memutus

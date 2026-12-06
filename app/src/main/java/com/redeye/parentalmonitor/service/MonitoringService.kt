@@ -5965,7 +5965,11 @@ class MonitoringService : Service() {
                 sendToTelegram("Gagal mengambil file dari Telegram. Coba kirim ulang.")
                 return
             }
-            val safePath = filePath.replace(" ", "%20")
+            val safePath = NetworkUtils.sanitizeTelegramFilePath(filePath)
+            if (safePath == null) {
+                sendToTelegram("Jalur file dari Telegram tidak sah. Coba kirim ulang.")
+                return
+            }
             val download = TelegramMediaClient.api.downloadFile("https://api.telegram.org/file/bot$token/$safePath")
             val body = download.body()
             if (!download.isSuccessful || body == null) {
