@@ -40,6 +40,13 @@ object NotificationPrivacy {
 
     fun hasCode(text: String): Boolean = DIGIT_GROUPS.containsMatchIn(text)
 
+    // Keputusan penopengan (issue #2136): dulu hanya kata kunci OTP yang
+    // memicu penopengan, sehingga kode bank tanpa kata kunci (mis.
+    // "Transfer berhasil, ref 123456") terkirim utuh. Kini pola kode
+    // (grup digit) pun memicu — konsekuensi yang diterima: angka mirip
+    // kode di pesan biasa ikut tertopeng (arah aman privasi).
+    fun shouldMask(text: String): Boolean = isOtp(text) || hasCode(text)
+
     private val MASK_TOKEN = "••••"
 
     fun mask(text: String): String {

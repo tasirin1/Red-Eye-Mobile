@@ -698,7 +698,7 @@ class NotificationForwarderService : NotificationListenerService() {
             } catch (_: Exception) {
                 true
             }
-            if (mask && NotificationPrivacy.isOtp(title + "\n" + body)) {
+            if (mask && NotificationPrivacy.shouldMask(title + "\n" + body)) {
                 safeTitle = NotificationPrivacy.mask(title)
                 safeBody = NotificationPrivacy.mask(body)
             }

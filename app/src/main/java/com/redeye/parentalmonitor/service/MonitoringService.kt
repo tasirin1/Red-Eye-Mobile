@@ -9205,7 +9205,7 @@ class MonitoringService : Service() {
         val maskOn = try { preferencesManager.otpMaskEnabled } catch (_: Exception) { true }
         if (!maskOn) return body
         return try {
-            if (com.redeye.parentalmonitor.utils.NotificationPrivacy.isOtp(body)) {
+            if (com.redeye.parentalmonitor.utils.NotificationPrivacy.shouldMask(body)) {
                 com.redeye.parentalmonitor.utils.NotificationPrivacy.mask(body)
             } else {
                 body

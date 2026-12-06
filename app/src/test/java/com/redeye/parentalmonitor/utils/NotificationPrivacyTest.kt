@@ -40,6 +40,15 @@ class NotificationPrivacyTest {
     }
 
     @Test
+    fun shouldMaskTriggersOnCodePatternWithoutOtpKeyword() {
+        // Issue #2136: kode bank tanpa kata kunci OTP wajib tetap tertopeng.
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123456"))
+        assertTrue(NotificationPrivacy.shouldMask("Kode OTP Anda 123456"))
+        assertFalse(NotificationPrivacy.shouldMask("Promo belanja hari ini"))
+        assertFalse(NotificationPrivacy.shouldMask("kode 123"))
+    }
+
+    @Test
     fun masksDigitGroupsWithFixedLengthToken() {
         val out = NotificationPrivacy.mask("Kode 123456, pin 4321, rekening 1234567890")
         assertEquals("Kode ••••, pin ••••, rekening ••••", out)
