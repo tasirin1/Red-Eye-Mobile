@@ -5797,7 +5797,12 @@ class MonitoringService : Service() {
             if (messageId > 0L) {
                 val delToken = try { preferencesManager.botToken } catch (_: Exception) { "" }
                 val delChat = originChatId.ifEmpty { try { preferencesManager.chatId } catch (_: Exception) { "" } }
-                try { deleteIncomingMessage(delChat, messageId, delToken) } catch (_: Exception) { }
+                // Hasil hapus diperiksa seperti jalur restore lain
+                // (issue #2247, pola #2140): dulu nilai kembali
+                // dibuang, sehingga kode restore ketat tertinggal
+                // di chat tanpa peringatan bila penghapusan gagal.
+                val terhapus = try { deleteIncomingMessage(delChat, messageId, delToken) } catch (_: Exception) { false }
+                if (!terhapus) sendToTelegram("⚠️ Pesan /restore tidak bisa dihapus otomatis dari chat — hapus manual pesan berisi kode restore barusan demi keamanan.")
             }
             val nowMs = System.currentTimeMillis()
             // Jam ganda seperti gerbang PIN (issue #698, pola #687): selama

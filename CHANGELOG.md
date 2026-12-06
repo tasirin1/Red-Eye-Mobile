@@ -10,6 +10,8 @@
 
 - Anggaran brute-force kode pairing kini persisten lintas restart: jumlah tebakan `/start` yang gagal dan kunci 1 jam disimpan di prefs (jumlah + cap dinding, dan kunci jam ganda seperti kunci global `/login`), jadi restart proses/boot tidak lagi memberi 10 tebakan segar; anggaran dipulihkan sekali saat percobaan pairing pertama sesudah proses hidup, hitungan basi (>1 jam) dibuang, dan anggaran dibersihkan saat pairing berhasil.
 
+- Kode restore ketat yang gagal dihapus dari chat kini diperingatkan ke pemilik (pesan hapus manual), sama seperti jalur restore lain (berkas cadangan, PIN backup, dan `/login`): sebelumnya hasil hapus dibuang senyap sehingga kode 6 digit bisa tertinggal terlihat di riwayat chat tanpa pemilik tahu.
+
 - Jalur tombol menu x: kini hanya meneruskan lagi perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini (regresi #2230, dipulihkan).
 
 - Penilaian mode aman kini menjepit lagi cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun (regresi #2227, dipulihkan).
