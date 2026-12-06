@@ -4107,6 +4107,12 @@ class MonitoringService : Service() {
             val kini = toggleState(toggle.key) ?: return
             toggleCommand(toggle.key, !kini) ?: return
         } else {
+            // Cek owner eksplisit (issue #2144): semua cabang
+            // saudara (Navigate/Refresh/JepretUlang/AskInput/
+            // Toggle) menolak non-owner di titik ini; cabang
+            // Run tak boleh hanya bersandar pada gerbang awal
+            // yang bersyarat PIN/owner tertaut.
+            if (!ownerOk) return
             "/" + (aksi as com.redeye.parentalmonitor.utils.MenuCallback.Run).command
         }
         val originOk = originChat.isNotEmpty() && originChat == chatId

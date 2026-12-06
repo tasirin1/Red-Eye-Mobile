@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Tombol menu Jalankan kini menolak penekan yang bukan pemilik secara eksplisit, sama seperti semua tombol menu lain — tidak lagi hanya bersandar pada gerbang awal yang bersyarat.
+
 - Stempel jeda patroli tidak lagi ditulis bila jepretan foto putaran itu gugur oleh gangguan (mis. kamera sibuk): putaran berikutnya tidak lagi tertunda satu interval penuh untuk foto yang tidak pernah terambil.
 
 - Gerbang consent di awal monitoring kini gagal-aman: bila pembacaan setelan terenkripsi gagal sesaat, monitoring tidak lagi menyala seolah-olah pemilik mengizinkan — loop ditahan dan start berikutnya mencoba lagi sesudah penyimpanan pulih.
