@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Impor cadangan dengan PIN salah tidak lagi membakar waktu dua kali lipat: kandidat kunci turunan yang hasilnya identik kini dilewati, sementara kandidat yang benar-benar berbeda (PIN non-ASCII, format warisan) tetap dicoba demi kompatibilitas.
+
 - Urutan pembatalan pengiriman pesan dibalik: pekerjaan dibatalkan dulu, penghitung dinolkan terakhir — penjadwalan yang menyela di tengah pembatalan tidak lagi kehilangan slot kirimnya sampai batas waktu pemulihan diri.
 
 - Penjadwalan ulang pengiriman pesan kini melepas tepat reservasi run tertunda yang digantikannya, bukan menolkan hitungan secara buta — reservasi penjadwalan lain yang bersamaan tidak lagi hilang dari hitungan batas kiriman menggantung.

@@ -119,10 +119,23 @@ object SettingsBackup {
             { javax.crypto.spec.SecretKeySpec(pbkdf2Sha256(pin, salt, iterations, 32), KEY_ALGORITHM) },
             { deriveKey(pin, salt, false, iterations) }
         )
+        // Kandidat yang menghasilkan kunci IDENTIK tak
+        // dicoba dua kali (issue #2155): untuk PIN ASCII
+        // jalur pabrik dan PBKDF2 tulisan tangan menghasilkan
+        // kunci yang sama persis, jadi percobaan impor yang
+        // gagal (PIN salah/blob rusak) dulu membakar 210.000
+        // iterasi PBKDF2 ekstra tanpa nilai apa pun. Kandidat
+        // yang kuncinya berbeda (PIN non-ASCII, warisan SHA1)
+        // tetap dicoba semua demi kompatibilitas #686.
+        val triedKeys = mutableListOf<ByteArray>()
         for (makeKey in candidates) {
             try {
+                val key = makeKey()
+                val encoded = key.encoded ?: continue
+                if (triedKeys.any { it.contentEquals(encoded) }) continue
+                triedKeys.add(encoded)
                 val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
-                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, makeKey(), javax.crypto.spec.GCMParameterSpec(128, iv))
+                cipher.init(javax.crypto.Cipher.DECRYPT_MODE, key, javax.crypto.spec.GCMParameterSpec(128, iv))
                 return cipher.doFinal(cipherText)
             } catch (e: Exception) {
                 if (failure == null) failure = e
