@@ -79,7 +79,7 @@ class PreferencesManager(context: Context) {
         // pada tiap percobaan.
         for (attempt in 1..UPGRADE_ATTEMPTS) {
             val result = synchronized(upgradeLock) {
-                if (storageEncrypted) return UpgradeResult.SUCCESS
+                if (storageEncrypted) return@synchronized UpgradeResult.SUCCESS
                 if (attempt > 1) {
                     resetCachedMasterKey()
                 }
