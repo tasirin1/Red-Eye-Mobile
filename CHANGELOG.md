@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- `PRIVACY.md` kini menjelaskan fungsi penuh layanan aksesibilitas (pelacakan pemakaian/sesi, proteksi tamper, kata pantau, dan alert aplikasi dibuka termasuk malam hari), bukan lagi "hanya mengambil screenshot": persetujuan pengguna kini didasarkan pada gambaran yang benar.
+
 ## [1.6.714] - 2026-12-06
 
 ### Fixed

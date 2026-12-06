@@ -5,7 +5,10 @@ This app helps parents supervise their child's device. With the device owner's
 permission it collects SMS messages, call history, contacts, location,
 photos, and screen captures. Screen captures use either the Android
 screen-capture consent you approve in Setup or, if you turn it on, an
-accessibility service whose only job is to take screenshots on request.
+accessibility service. Screenshots are only one of that service's jobs: it
+also processes accessibility events for usage and session tracking, tamper
+protection, watch-word alerts, and app-open alerts (including apps opened
+at night).
 
 ## Where data goes
 Collected data is sent **only** to the Telegram bot configured by the parent
