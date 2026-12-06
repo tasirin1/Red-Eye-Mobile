@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Bila jumlah percobaan PIN salah tak terbaca, laporan ke pemilik kini jujur menyebut jumlahnya tak terbaca — bukan lagi mengklaim 0 percobaan pada peristiwa gagal buka kunci sungguhan.
+
 - Pengingat Setup pada pekerja penghidup kini memeriksa ketersediaan manajer notifikasi dengan aman dan mencatat bila tak tersedia, bukan hilang senyap karena lemparan cast.
 
 - Run pekerja penghidup yang tumpang tindih kini menjawab coba-lagi, bukan sukses: maksudnya tidak lagi tercatat terpenuhi padahal ia tidak memeriksa apa pun dan run pertama bisa gagal sesudahnya.

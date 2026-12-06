@@ -17,11 +17,16 @@ class AdminReceiver : DeviceAdminReceiver() {
     override fun onPasswordFailed(context: Context, intent: Intent) {
         super.onPasswordFailed(context, intent)
         val appContext = context.applicationContext
+        // Gagal baca DPM = TAK DIKETAHUI, bukan 0 (issue
+        // #2214): melaporkan "0 percobaan" pada peristiwa
+        // gagal-buka-kunci sungguhan adalah laporan faktual
+        // yang salah untuk aplikasi anti-maling. -1 menjadi
+        // penanda tak-diketahui bagi layanan.
         val attempts = try {
             val dpm = appContext.getSystemService(Context.DEVICE_POLICY_SERVICE) as android.app.admin.DevicePolicyManager
             dpm.currentFailedPasswordAttempts
         } catch (_: Exception) {
-            0
+            -1
         }
         var mulaiGagal = false
         try {
@@ -40,7 +45,11 @@ class AdminReceiver : DeviceAdminReceiver() {
                 try {
                     val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
                     if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
-                        com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage("🔐 <b>Percobaan buka kunci gagal</b>\nAda $attempts percobaan PIN salah tercatat di HP ini.", true)
+                        com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage(
+                            if (attempts >= 0) "🔐 <b>Percobaan buka kunci gagal</b>\nAda $attempts percobaan PIN salah tercatat di HP ini."
+                            else "🔐 <b>Percobaan buka kunci gagal</b>\nAda percobaan PIN salah di HP ini (jumlah pastinya tak terbaca).",
+                            true
+                        )
                         com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
                     }
                 } catch (_: Exception) {
