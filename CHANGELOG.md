@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- SMS/panggilan yang tiba tepat sesudah pemeriksaan segera selesai (masih dalam jendela jeda 15 detik) kini ditandai dan diperiksa begitu jendela berakhir — tidak lagi menunggu siklus berkala yang bisa meregang jauh.
+
 - Pasangan username dan token bot hasil uji koneksi kini ditulis dan dibaca atomik dalam satu kunci: mengetuk Tes saat Simpan sedang berjalan tidak lagi bisa menghasilkan pasangan campur yang menyimpan username bot yang salah secara permanen.
 
 - Pesan terakhir saat perangkat dimatikan kini diantrekan langsung di dalam onReceive, bukan lewat tugas latar yang balapan dengan matinya sistem — peluang pesan lokasi terakhir benar-benar masuk antrean persisten jauh lebih besar.

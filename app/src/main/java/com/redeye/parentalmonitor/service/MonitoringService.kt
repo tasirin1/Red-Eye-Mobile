@@ -8656,7 +8656,26 @@ class MonitoringService : Service() {
                     return
                 }
                 val now = android.os.SystemClock.elapsedRealtime()
-                if (lastImmediateCheckAt > 0L && now - lastImmediateCheckAt < 15_000L) return
+                if (lastImmediateCheckAt > 0L && now - lastImmediateCheckAt < 15_000L) {
+                    // Pemicu di jendela throttle tak ditelan
+                    // (issue #2161): #951 hanya menandai tertunda
+                    // bila cek SEDANG berjalan; pemicu sesudah
+                    // cek selesai tetapi masih dalam 15 detik
+                    // sejak cap akhir putaran dulu jatuh ke
+                    // return tanpa penanda. Kini ditandai dan
+                    // dijadwalkan ulang tepat sesudah jendela
+                    // throttle berakhir.
+                    if (!immediateCheckPending) {
+                        immediateCheckPending = true
+                        val sisaMs = 15_000L - (now - lastImmediateCheckAt)
+                        serviceScope.launch {
+                            delay(sisaMs + 100L)
+                            synchronized(immediateCheckLock) { immediateCheckPending = false }
+                            triggerImmediateCheck()
+                        }
+                    }
+                    return
+                }
                 immediateCheckRunning = true
             }
             try {
