@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Sesudah pesan Status berhasil terkirim dari halaman Setup, salinan cadangannya langsung dibersihkan di semua jalur sukses: gangguan sesaat sesudahnya tidak lagi membuat status yang sama tiba dua kali.
+
 - Kegagalan membuat channel notifikasi kini tercatat di log, tidak lagi ditelan kosong sehingga pemanggil mengira pencatatannya cukup.
 
 - Kegagalan inisialisasi dasar aplikasi kini dibiarkan naik, bukan ditelan lalu inisialisasi dilanjutkan di atas fondasi yang setengah jadi.

@@ -2345,6 +2345,13 @@ class SetupActivity : AppCompatActivity() {
                 val ok = resp.isSuccessful && resp.body()?.ok == true
                 var failCode = resp.code()
                 if (ok) {
+                    // Terkirim = pending DIBERSIHKAN sekarang
+                    // (issue #2221, pola #1194): pengecualian
+                    // apa pun sesudah titik ini (setter prefs,
+                    // Toast, revive) tak boleh jatuh ke catch
+                    // yang mengantrekan ulang status yang
+                    // sudah diterima Telegram.
+                    pending = ""
                     prefs.setCredentialErrorIfCredentialsMatch(token, chatId, "", 0L)
                 } else if (resp.code() == 429) {
                     val retryAfter = try {
@@ -2376,6 +2383,7 @@ class SetupActivity : AppCompatActivity() {
                         try {
                             val retryResp = TelegramClient.api.sendMessage(url, TelegramMessage(chatId = migratedDirect, text = text))
                             if (retryResp.isSuccessful && retryResp.body()?.ok == true) {
+                                pending = ""
                                 prefs.setCredentialErrorIfCredentialsMatch(token, migratedDirect, "", 0L)
                                 toastStatusSent()
                                 return@launch
@@ -2408,6 +2416,7 @@ class SetupActivity : AppCompatActivity() {
                             try {
                                 val plainResp = TelegramClient.api.sendMessage(url, TelegramMessage(chatId = chatId, text = plain, parseMode = null))
                                 if (plainResp.isSuccessful && plainResp.body()?.ok == true) {
+                                    pending = ""
                                     toastStatusSent()
                                     return@launch
                                 }
@@ -2427,6 +2436,7 @@ class SetupActivity : AppCompatActivity() {
                                         try {
                                             val retryPlain = TelegramClient.api.sendMessage(url, TelegramMessage(chatId = migratedPlain, text = plain, parseMode = null))
                                             if (retryPlain.isSuccessful && retryPlain.body()?.ok == true) {
+                                                pending = ""
                                                 toastStatusSent()
                                                 return@launch
                                             }
