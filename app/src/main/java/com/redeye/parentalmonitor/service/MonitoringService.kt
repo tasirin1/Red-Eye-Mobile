@@ -6773,13 +6773,22 @@ class MonitoringService : Service() {
         val blocked = ArrayList<String>()
         val skippedOwn = ArrayList<String>()
         var sharedPairs: List<Pair<String, String>>? = null
+        // Kegagalan pindai dibedakan dari hasil kosong
+        // (issue #2162): null dari launchableAppPairs dulu
+        // tertukar dengan belum-memindai, jadi tiap token
+        // memindai ulang penuh dan semuanya dijawab "Tak
+        // ditemukan" — menyembunyikan fakta pindainya gagal.
+        var sharedScanFailed = false
         for (token in tokens) {
             val amb = ArrayList<Pair<String, String>>()
             val pkg = if (token.contains(".")) {
                 resolveAppPackage(token)
             } else {
-                if (sharedPairs == null) sharedPairs = launchableAppPairs()
-                resolveAppPackage(token, sharedPairs ?: emptyList(), amb)
+                if (sharedPairs == null && !sharedScanFailed) {
+                    sharedPairs = launchableAppPairs()
+                    if (sharedPairs == null) sharedScanFailed = true
+                }
+                if (sharedScanFailed) null else resolveAppPackage(token, sharedPairs ?: emptyList(), amb)
             }
             if (pkg == null && amb.isNotEmpty()) {
                 ambiguous.add(token to amb)
@@ -6810,7 +6819,7 @@ class MonitoringService : Service() {
             if (unchanged.isNotEmpty()) {
                 appendLine((if (add) "Sudah ada: " else "Belum terdaftar: ") + unchanged.joinToString(", ") { Html.escape(it) })
             }
-            if (failed.isNotEmpty()) appendLine("Tak ditemukan: " + failed.joinToString(", ") { Html.escape(it) })
+            if (failed.isNotEmpty()) appendLine((if (sharedScanFailed) "Gagal memindai daftar aplikasi (coba lagi): " else "Tak ditemukan: ") + failed.joinToString(", ") { Html.escape(it) })
             for ((token, cands) in ambiguous) {
                 appendLine("Ambigu: '" + Html.escape(token) + "' cocok ke " + cands.joinToString(", ") { Html.escape(it.first) } + " — pakai nama persis atau nama paket.")
             }
