@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pemulihan volume dering dari simpanan lama kini berplafon umur mutlak 7 hari di semua klausul: simpanan berhari-hari tidak lagi menimpa volume alarm yang sengaja dinaikkan pemilik.
+
 - Jalur tombol menu x: kini hanya meneruskan perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini.
 
 - Penopengan OTP kini menutup token campuran sampai 64 aksara dan kode huruf-saja khas verifikasi: keduanya tidak lagi diteruskan utuh ke Telegram walau penopengan aktif.

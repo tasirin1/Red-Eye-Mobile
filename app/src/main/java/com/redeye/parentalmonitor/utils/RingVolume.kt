@@ -6,10 +6,18 @@ import com.redeye.parentalmonitor.data.PreferencesManager
 object RingVolume {
     private const val MAX_AGE_MS = 12 * 60 * 60_000L
 
+    // Plafon umur mutlak untuk klausul kedua (issue
+    // #2231): klausul volume-maksimum dulu mengabaikan
+    // umur simpanan sama sekali, jadi keadaan tertinggal
+    // berhari-hari (jalur gagal yang tak membersihkan)
+    // bisa memulihkan volume lama senyap hanya karena
+    // volume saat ini sedang maksimum.
+    private const val MAX_AGE_ABSOLUTE_MS = 7 * 24 * 60 * 60_000L
+
     fun isRestorable(previous: Int, savedAt: Long, now: Long, currentVolume: Int, maxVolume: Int): Boolean {
         if (previous < 0 || savedAt <= 0L) return false
         val age = now - savedAt
-        return age in 0..MAX_AGE_MS || (maxVolume > 0 && currentVolume >= maxVolume)
+        return age in 0..MAX_AGE_MS || (maxVolume > 0 && currentVolume >= maxVolume && age in 0..MAX_AGE_ABSOLUTE_MS)
     }
 
     fun restoreStuck(context: Context, prefs: PreferencesManager): Boolean {
