@@ -1284,6 +1284,13 @@ class MonitoringService : Service() {
                 if (flash != null && flash.size >= 2) {
                     serviceScope.launch {
                         try {
+                            // Cek ulang keadaan aktif di sisi
+                            // layanan (issue #2150): gerbang di
+                            // receiver adalah lapis pertama; jeda/
+                            // nonaktif yang terjadi di antara
+                            // penerimaan dan dispatch intent tak
+                            // boleh tetap meneruskan isi SMS.
+                            if (!canRunMonitoring(true) || (try { preferencesManager.monitoringPaused } catch (_: Exception) { false })) return@launch
                             var fi = 0
                             while (fi + 1 < flash.size) {
                                 val faddr = flash[fi]

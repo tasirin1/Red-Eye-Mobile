@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penerusan SMS flash (kelas-0, lazim berisi OTP) kini mengecek ulang keadaan aktif monitoring di sisi layanan sebelum mengirim — jeda atau penonaktifan yang terjadi sesudah penerimaan siaran tidak lagi tetap meneruskan isi SMS ke Telegram.
+
 - Tugas latar kritis dan receiver kini menangkap juga kelas Error (mis. kehabisan memori): tugas yang gagal tidak lagi naik menjadi crash fatal yang membunuh proses dan terhitung menuju mode aman.
 
 - Pembatalan layanan di tengah pengiriman fallback pesan tidak lagi tertelan menjadi status terantre: pembatalan korutin kini diteruskan dengan benar, sehingga pekerjaan yang dibatalkan benar-benar berhenti.
