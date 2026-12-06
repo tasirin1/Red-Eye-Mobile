@@ -9604,6 +9604,13 @@ class MonitoringService : Service() {
         if (plain != message || outcome.kind == TelegramSendPolicy.Kind.PARSE_ENTITIES) {
             try {
                 return sendPlainFallback(botToken, chatId, plain, queueOnFail, onPermanent, replyMarkup)
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                // Pembatalan korutin wajib diteruskan (issue
+                // #2162, doktrin #1013): menelannya di sini
+                // mengubah batal menjadi antrean + status
+                // QUEUED, dan pekerjaan berlanjut sesudah
+                // titik batal.
+                throw e
             } catch (_: Exception) {
                 return if (queueForRetry(plain, queueOnFail)) SendStatus.QUEUED else SendStatus.DROPPED
             }

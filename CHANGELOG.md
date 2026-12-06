@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pembatalan layanan di tengah pengiriman fallback pesan tidak lagi tertelan menjadi status terantre: pembatalan korutin kini diteruskan dengan benar, sehingga pekerjaan yang dibatalkan benar-benar berhenti.
+
 - SMS/panggilan yang tiba tepat sesudah pemeriksaan segera selesai (masih dalam jendela jeda 15 detik) kini ditandai dan diperiksa begitu jendela berakhir — tidak lagi menunggu siklus berkala yang bisa meregang jauh.
 
 - Pasangan username dan token bot hasil uji koneksi kini ditulis dan dibaca atomik dalam satu kunci: mengetuk Tes saat Simpan sedang berjalan tidak lagi bisa menghasilkan pasangan campur yang menyimpan username bot yang salah secara permanen.
