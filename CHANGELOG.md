@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pasangan username dan token bot hasil uji koneksi kini ditulis dan dibaca atomik dalam satu kunci: mengetuk Tes saat Simpan sedang berjalan tidak lagi bisa menghasilkan pasangan campur yang menyimpan username bot yang salah secara permanen.
+
 - Pesan terakhir saat perangkat dimatikan kini diantrekan langsung di dalam onReceive, bukan lewat tugas latar yang balapan dengan matinya sistem — peluang pesan lokasi terakhir benar-benar masuk antrean persisten jauh lebih besar.
 
 - Penerima peristiwa SMS/panggilan kini memakai tiga benang pekerja: rentetan peristiwa tidak lagi mengantre panjang di belakang pembacaan setelan terenkripsi sampai melewati jendela siaran sistem, yang bisa membuat peristiwa hilang saat proses dibunuh.

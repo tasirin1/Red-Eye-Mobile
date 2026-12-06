@@ -71,6 +71,12 @@ class SetupActivity : AppCompatActivity() {
     // username hanya boleh ditulis ke prefs bila token
     // yang baru disimpan adalah token yang menghasilkannya.
     private var tokenBotTeruji: String = ""
+    // Kunci pasangan teruji (issue #2160): verifikasi bisa
+    // berjalan bersamaan dari jalur simpan dan jalur tes;
+    // tulis/baca pasangan username+token wajib atomik agar
+    // tak terbentuk pasangan campur (username token B +
+    // token A) yang justru lolos penjaga ikatan #1611.
+    private val terujiLock = Any()
     private val testSeq = java.util.concurrent.atomic.AtomicInteger(0)
     private val statusSeq = java.util.concurrent.atomic.AtomicInteger(0)
     private var statusJob: kotlinx.coroutines.Job? = null
@@ -415,8 +421,10 @@ class SetupActivity : AppCompatActivity() {
                 botUsername = meObj?.get("username")?.asString.orEmpty()
                 botId = meObj?.get("id")?.asLong ?: 0L
                 if (botUsername.isNotEmpty()) {
-                    usernameBotTeruji = botUsername
-                    tokenBotTeruji = token
+                    synchronized(terujiLock) {
+                        usernameBotTeruji = botUsername
+                        tokenBotTeruji = token
+                    }
                 }
             } catch (_: Exception) {
             }
@@ -491,7 +499,7 @@ class SetupActivity : AppCompatActivity() {
     // HANYA dari jalur yang baru saja berhasil menyimpan kredensial
     // milik bot itu, agar nama di prefs selalu milik token tersimpan.
     private fun simpanUsernameBotTeruji(tokenTersimpan: String) {
-        val u = usernameBotTeruji
+        val (u, tokenPasangan) = synchronized(terujiLock) { usernameBotTeruji to tokenBotTeruji }
         // Ikatan token (issue #1611): cabang simpan luring
         // mencapai fungsi ini walau verifikasi token yang
         // disimpan GAGAL — tanpa ikatan, username basi
@@ -499,7 +507,7 @@ class SetupActivity : AppCompatActivity() {
         // layar yang sama tertulis permanen untuk token
         // tersimpan dan layanan salah memilah perintah
         // beralamat @Bot (#843) tanpa koreksi diri.
-        if (u.isNotEmpty() && tokenBotTeruji.isNotEmpty() && tokenBotTeruji == tokenTersimpan) {
+        if (u.isNotEmpty() && tokenPasangan.isNotEmpty() && tokenPasangan == tokenTersimpan) {
             try { prefs.botUsername = u } catch (_: Exception) { }
         }
     }
