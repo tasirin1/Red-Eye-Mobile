@@ -1891,7 +1891,13 @@ class PreferencesManager(context: Context) {
         get() = prefString(KEY_ACCESS_PIN, "")
         set(value) {
             synchronized(credentialLock) {
-                val editor = sharedPreferences.edit().putString(KEY_ACCESS_PIN, value)
+                // PIN disimpan sebagai hash (issue #2248):
+                // forStorage meng-hash plaintext dan meneruskan
+                // hash yang sudah jadi; hash yang gagal ("") tak
+                // boleh mengosongkan PIN lama.
+                val toStore = com.redeye.parentalmonitor.utils.AccessPin.forStorage(value)
+                if (value.isNotEmpty() && toStore.isEmpty()) return@synchronized
+                val editor = sharedPreferences.edit().putString(KEY_ACCESS_PIN, toStore)
                 if (value != accessPin) bumpCredentialGeneration(editor)
                 // commit(), bukan apply() (issue #2150):
                 // PIN akses adalah keadaan keamanan (doktrin
@@ -3288,6 +3294,13 @@ class PreferencesManager(context: Context) {
                 editor.putInt(KEY_SYNC_INTERVAL, newSyncInterval)
                 editor.putInt(KEY_CAMERA_INTERVAL, newCameraInterval)
                 if (newAccessPin != null) {
+                    // PIN disimpan sebagai hash (issue #2248):
+                    // plaintext di-hash, hash yang sudah jadi
+                    // diteruskan; hash yang gagal menggagalkan
+                    // seluruh simpan agar PIN lama tak hilang
+                    // diam-diam diganti kosong.
+                    val pinToStore = com.redeye.parentalmonitor.utils.AccessPin.forStorage(newAccessPin)
+                    if (newAccessPin.isNotEmpty() && pinToStore.isEmpty()) return@synchronized false
                     if (newAccessPin != accessPin) {
                         bumpCredentialGeneration(editor)
                         // PIN berubah ikut memutar kode
@@ -3303,7 +3316,7 @@ class PreferencesManager(context: Context) {
                         editor.putString(KEY_OWNER_PAIR_CODE, "")
                         editor.putLong(KEY_OWNER_PAIR_AT, 0L)
                     }
-                    editor.putString(KEY_ACCESS_PIN, newAccessPin)
+                    editor.putString(KEY_ACCESS_PIN, pinToStore)
                 }
                 // Simpan kredensial membatalkan catatan
                 // restore tertahan (issue #1600): cadangan

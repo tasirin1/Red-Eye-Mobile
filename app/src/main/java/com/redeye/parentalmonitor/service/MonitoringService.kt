@@ -2941,6 +2941,14 @@ class MonitoringService : Service() {
             tundaKirim(senderId, "\u274C PIN salah. Sisa ${LOGIN_MAX_FAILS - fails} percobaan.")
             return true
         }
+        // Migrasi PIN warisan ke hash (issue #2248): PIN
+        // plaintext yang tersimpan sebelum perbaikan ini
+        // diverifikasi sekali secara lama, lalu diganti
+        // hash-nya — pemilik tidak terkunci keluar dari
+        // PIN-nya sendiri.
+        if (!com.redeye.parentalmonitor.utils.AccessPin.isHashed(accessPin)) {
+            try { preferencesManager.accessPin = arg } catch (_: Exception) { }
+        }
         val ownerId = senderId.toLongOrNull() ?: return true
         // Hanya komit adopsi yang wajib eksklusif terhadap
         // perintah lain (issue #943): kunci perintah & kontrol

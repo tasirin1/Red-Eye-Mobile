@@ -108,9 +108,11 @@ object SettingsBackup {
         // PIN yang dibawa tetapi tak memenuhi syarat
         // dicatat sebagai pinDropped (issue #1559): dulu
         // dibuang senyap lalu dilaporkan seolah cadangan
-        // memang tidak membawa PIN.
+        // memang tidak membawa PIN. Hash PIN (issue #2248)
+        // diterima apa adanya — cadangan baru membawa
+        // hash, bukan plaintext.
         val pinMentah = getString("accessPin")
-        val accessPin = pinMentah.takeIf { AccessPin.isValid(it) } ?: ""
+        val accessPin = pinMentah.takeIf { AccessPin.isValid(it) || AccessPin.isHashed(it) } ?: ""
         // Versi lebih baru dari yang ditulis ekspor (1)
         // diterima demi kompatibilitas, tetapi ditandai
         // agar pemulihan memperingatkan pemilik bahwa

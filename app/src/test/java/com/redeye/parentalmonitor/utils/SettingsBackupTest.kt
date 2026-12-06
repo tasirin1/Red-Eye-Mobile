@@ -80,6 +80,19 @@ class SettingsBackupTest {
         assertTrue(!tanpa.pinDropped)
     }
 
+    @Test
+    fun medanPinHashDiterimaDanRusakDijatuhkan() {
+        // Cadangan baru membawa hash PIN, bukan plaintext
+        // (issue #2248): hash yang sah diterima apa adanya.
+        val hashed = AccessPin.hash("123456")
+        val bawa = dataDari(sah(mapOf("accessPin" to hashed)))
+        assertEquals(hashed, bawa.accessPin)
+        assertTrue(!bawa.pinDropped)
+        val rusak = dataDari(sah(mapOf("accessPin" to "pbkdf2\$100000\$zzzz")))
+        assertEquals("", rusak.accessPin)
+        assertTrue(rusak.pinDropped)
+    }
+
     private fun hex(bytes: ByteArray): String = bytes.joinToString("") { "%02x".format(it) }
 
     @Test

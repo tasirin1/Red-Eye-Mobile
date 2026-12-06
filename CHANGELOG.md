@@ -12,6 +12,8 @@
 
 - Kode restore ketat yang gagal dihapus dari chat kini diperingatkan ke pemilik (pesan hapus manual), sama seperti jalur restore lain (berkas cadangan, PIN backup, dan `/login`): sebelumnya hasil hapus dibuang senyap sehingga kode 6 digit bisa tertinggal terlihat di riwayat chat tanpa pemilik tahu.
 
+- PIN akses tidak lagi disimpan sebagai plaintext reversibel di prefs terenkripsi: yang disimpan kini hash PBKDF2-HMAC-SHA256 bersalt acak (100.000 iterasi), jadi pembaca prefs terdekripsi tidak lagi mendapat PIN yang bisa langsung dipakai login. PIN lama yang masih plaintext tetap bisa dipakai login sekali lalu otomatis dimigrasikan ke hash; cadangan baru membawa hash-nya (bukan plaintext), dan cadangan lama ber-PIN plaintext tetap dipulihkan lalu di-hash saat disimpan. Redaksi log kini menutupi nilai hash yang tersimpan; PIN yang diketik di Setup tetap disamarkan seperti sebelumnya.
+
 - Jalur tombol menu x: kini hanya meneruskan lagi perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini (regresi #2230, dipulihkan).
 
 - Penilaian mode aman kini menjepit lagi cap crash masa depan ke waktu sekarang: memundurkan jam tidak lagi menyembunyikan gugus crash rapat dan menunda mode aman padahal aplikasi sedang crash beruntun (regresi #2227, dipulihkan).
