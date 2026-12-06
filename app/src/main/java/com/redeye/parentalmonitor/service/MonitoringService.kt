@@ -1430,7 +1430,15 @@ class MonitoringService : Service() {
                 stopMonitoring()
                 return
             }
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            // Gagal-aman (issue #2142): baca prefs melempar
+            // berarti status nonaktif/consent TAK TERBUKTI,
+            // bukan izin jalan — jangan nyalakan loop apa pun
+            // (doktrin #1637: gagal baca dibedakan dari mati
+            // sengaja). Start berikutnya (watchdog/boot)
+            // mencoba lagi sesudah penyimpanan pulih.
+            android.util.Log.w("MonitoringService", "Prefs read failed at start; not starting: ${redactToken(e.message)}")
+            return
         }
         // Penguat registrasi dinamis (issue #1278): yang gagal
         // terdaftar di onCreate dicoba ulang di setiap start.

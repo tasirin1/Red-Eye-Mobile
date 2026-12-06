@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Gerbang consent di awal monitoring kini gagal-aman: bila pembacaan setelan terenkripsi gagal sesaat, monitoring tidak lagi menyala seolah-olah pemilik mengizinkan — loop ditahan dan start berikutnya mencoba lagi sesudah penyimpanan pulih.
+
 - Balapan batal /restore ditutup: pembatalan yang dikirim pemilik selama validasi jaringan backup berjalan kini benar-benar menggugurkan restore — sesi konfirmasi dan catatan persistennya tidak lagi dipasang sesudahnya, dan pemilik menerima jawaban batal yang jujur.
 ## [1.6.713] - 2026-11-14
 
