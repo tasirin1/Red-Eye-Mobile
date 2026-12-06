@@ -35,9 +35,20 @@ class CallLogRepository(private val context: Context) {
     @Volatile
     private var petaSimAt: Long = 0L
 
+    // Penahan negatif SINGKAT (issue #2222): daftar
+    // langganan null/kosong (telephony belum siap sesudah
+    // boot / tanpa SIM) dulu membuat SETIAP baris laporan
+    // (maks 100-201) mengulang IPC binder yang sama.
+    // Kegagalan dicap 30 detik — cukup menahan satu
+    // pemindaian penuh, jauh dari kunci permanen yang
+    // #1943/#1952 larang.
+    @Volatile
+    private var petaSimGagalAt: Long = 0L
+
     private fun labelSim(accountId: String?): String {
         if (accountId.isNullOrEmpty()) return ""
         val tersimpan = petaSim
+        if (tersimpan == null && android.os.SystemClock.elapsedRealtime() - petaSimGagalAt < 30_000L) return ""
         // Umur cache diukur jam monoton (issue #1991):
         // jam dinding yang mundur membuat selisih negatif
         // dan cache basi abadi -- celah #1971 dari arah
@@ -62,10 +73,13 @@ class CallLogRepository(private val context: Context) {
                 if (bangun.isNotEmpty()) {
                     petaSim = bangun
                     petaSimAt = android.os.SystemClock.elapsedRealtime()
+                } else {
+                    petaSimGagalAt = android.os.SystemClock.elapsedRealtime()
                 }
             }
             bangun
         } catch (_: Exception) {
+            petaSimGagalAt = android.os.SystemClock.elapsedRealtime()
             emptyMap()
         }
         return peta[accountId] ?: ""

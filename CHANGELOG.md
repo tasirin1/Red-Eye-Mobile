@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Bila daftar SIM belum terbaca (telephony belum siap atau tanpa SIM), label SIM kini menahan hasil gagal itu 30 detik: laporan 200 panggilan tidak lagi mengulang panggilan sistem yang sama untuk setiap baris.
+
 - Sesudah pesan Status berhasil terkirim dari halaman Setup, salinan cadangannya langsung dibersihkan di semua jalur sukses: gangguan sesaat sesudahnya tidak lagi membuat status yang sama tiba dua kali.
 
 - Kegagalan membuat channel notifikasi kini tercatat di log, tidak lagi ditelan kosong sehingga pemanggil mengira pencatatannya cukup.
