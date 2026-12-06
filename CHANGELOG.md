@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `PRIVACY.md` kini menyebut prasyarat uninstall dengan benar: selama Device Admin aktif, Android memblokir uninstall sampai Device Admin aplikasi dimatikan dulu di Settings.
+
 - `PRIVACY.md` kini menyebut masking OTP pada catatan penerusan notifikasi: teks berkode yang terdeteksi ditutupi sebelum diteruskan (masking nyala secara bawaan), dan teks tanpa penanda diteruskan apa adanya — bukan lagi kesan "teks penuh selalu terkirim".
 
 - `README.md` kini menyebut pengecualian kunci `/logout` dengan benar: `/start` dan `/help` tetap dijawab sebatas info dan petunjuk login (tanpa data), bukan "semua perintah" terkunci.
