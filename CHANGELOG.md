@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.715] - 2026-12-06
+
 ### Fixed
 
 - `PRIVACY.md` kini menyebut prasyarat uninstall dengan benar: selama Device Admin aktif, Android memblokir uninstall sampai Device Admin aplikasi dimatikan dulu di Settings.
