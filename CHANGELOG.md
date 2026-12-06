@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kegagalan sapuan berkas sisa kamera saat awal kini tercatat di log: folder antrean yang tak terbaca tidak lagi membuat berkas yatim menumpuk selamanya tanpa jejak.
+
 - Saat sesi kamera tersusul, medan pembaca gambar dan permukaan kini dinullkan sebelum dilepas: objek yang sama tidak lagi ditutup dua kali oleh jalur pembersihan sesudahnya.
 
 - Penyelesaian rekaman video kini menutup sesi, device kamera, dan thread latarnya sendiri bila alur itu pemiliknya — tidak lagi bergantung pada satu-satunya jalur stop yang pencocokannya bisa meleset.

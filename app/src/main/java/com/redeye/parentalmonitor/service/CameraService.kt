@@ -125,7 +125,12 @@ class CameraService(private val context: Context) {
                 com.redeye.parentalmonitor.utils.MediaDirs.queueDir(context).listFiles { f -> f.isFile && f.name.startsWith("video_") && f.name.endsWith(".mp4") && f.length() == 0L }?.forEach {
                     try { it.delete() } catch (_: Exception) { }
                 }
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                // Sapu sisa tak boleh hilang tanpa jejak
+                // (issue #2203): folder antrean tak terbaca
+                // membuat berkas yatim menumpuk selamanya
+                // tanpa satu baris diagnostik pun.
+                Log.w(TAG, "Sapu berkas sisa kamera gagal: ${e.message}")
             }
         }.start()
     }
