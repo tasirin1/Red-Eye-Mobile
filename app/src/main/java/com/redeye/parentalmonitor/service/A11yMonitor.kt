@@ -144,9 +144,19 @@ object A11yMonitor {
 
     private fun serahkanTugasA11y(task: Runnable) {
         val mulai = java.util.concurrent.atomic.AtomicBoolean(false)
+        // Perbatasan tugas ber-catch-all (issue #2200):
+        // lemparan dari dalam tugas (mis. prefs rusak)
+        // tak boleh merambat ke callback aksesibilitas
+        // sistem dan menjatuhkan proses — di jalur
+        // pekerja ia membunuh transisi jendela, di jalur
+        // sebaris ia lolos ke onAccessibilityEvent.
         val bungkus = Runnable {
             mulai.set(true)
-            task.run()
+            try {
+                task.run()
+            } catch (e: Exception) {
+                android.util.Log.w("A11yMonitor", "Tugas a11y gagal: ${e.message}")
+            }
         }
         val penuhSebelum: Boolean
         synchronized(serahA11yLock) {
@@ -154,7 +164,7 @@ object A11yMonitor {
             executor.execute(bungkus)
         }
         if (!mulai.get() && penuhSebelum) {
-            task.run()
+            bungkus.run()
         }
     }
 

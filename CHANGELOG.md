@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Setiap tugas monitor aksesibilitas kini dibungkus penangkap di perbatasan penyerahannya: satu kegagalan di dalam tugas tidak lagi bisa merambat ke callback sistem dan menjatuhkan proses.
+
 - Penyambungan monitor aksesibilitas kini mempertahankan instance penyimpanan lama yang masih sah bila pengambilan instance baru gagal sesaat, jadi fungsi pemantauan tidak diam-diam berhenti sesudah boot.
 
 - Objek jendela aksesibilitas dari daftar jendela layanan kini di-recycle seperti akar nodenya, menutup kebocoran objek pada tiap sapuan layar belah.
