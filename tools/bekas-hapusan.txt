@@ -96,3 +96,4 @@ setHeldPhotoHashSync
 setHeldPhotoEntriesRawSync
 setChatIdSync
 menuBarBody
+leavesPlainSentencesAndLongTokensUntouched

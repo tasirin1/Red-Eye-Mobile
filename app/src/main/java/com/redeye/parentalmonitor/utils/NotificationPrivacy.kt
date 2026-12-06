@@ -17,11 +17,23 @@ object NotificationPrivacy {
     // #912): format "123,456", "123/456", "123:456" dari bank/
     // aplikasi dulu lolos karena kelas hanya [ .-]. Garis-bawah
     // ditambahkan pada issue #955: "123_456" juga format OTP
-    // nyata yang dulu lolos utuh. Konsekuensi yang diterima:
+    // nyata yang dulu lolos utuh. Baris-baru/CR ditambahkan
+    // pada issue #2240: "123\n456" dulu terbelah jadi dua
+    // potong 3 digit yang masing-masing di bawah ambang.
+    // Konsekuensi yang diterima:
     // jam "12:30"/tanggal "12/05/2026" di dalam notifikasi
     // konteks-OTP ikut tertopeng (arah aman privasi).
-    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,./:_-]*\\d){3,}(?![ ,./:_-]*\\d)")
-    private val CODE_TOKENS = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{4,16}(?![\\p{L}\\p{N}])")
+    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,./:\\n\\r_-]*\\d){3,}(?![ ,./:\\n\\r_-]*\\d)")
+    // Batas atas diperlonggar ke 64 (issue #2229):
+    // {4,16} lama meloloskan token campuran 17+ aksara
+    // UTUH karena lookahead melarang kecocokan parsial.
+    private val CODE_TOKENS = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{4,64}(?![\\p{L}\\p{N}])")
+    // Kode 3 digit berdiri sendiri (issue #2240): DIGIT_GROUPS
+    // butuh >=4 digit sehingga "Kode: 123" lolos utuh. Aturan
+    // ini hanya jalan di mask() — bukan di hasCode() — supaya
+    // angka 3 digit di pesan biasa ("antrian 123 di loket")
+    // tetap tidak memicu penopengan.
+    private val SHORT_DIGIT_CODE = Regex("(?<!\\d)\\d{3}(?!\\d)")
     // Kode alfanumerik bergrup-strip (AB-12-CD-34): potongan per grup terlalu
     // pendek untuk kedua pola di atas sehingga kode lolos utuh (issue #660).
     // Pemisah diperluas ke titik/garis-bawah/titik-dua/campuran (issue #694).
@@ -58,9 +70,21 @@ object NotificationPrivacy {
             MASK_TOKEN
         )
         val digitsMasked = DIGIT_GROUPS.replace(groupedMasked, MASK_TOKEN)
-        return CODE_TOKENS.replace(digitsMasked) { match ->
+        val tokensMasked = CODE_TOKENS.replace(digitsMasked) { match ->
             val token = match.value
-            if (token.any { it.isLetter() } && token.any { it.isDigit() }) MASK_TOKEN else token
+            // Campuran huruf+angka selalu ditopeng; kode
+            // HURUF-SAJA kini ikut (issue #2229) bila
+            // panjangnya khas kode verifikasi (6-8 aksara)
+            // — kata biasa bahasa terhindar lewat konteks
+            // OTP yang sudah menggerbang fungsi ini.
+            if (token.any { it.isLetter() } && token.any { it.isDigit() }) MASK_TOKEN
+            else if (token.length in 6..8 && token.all { it.isLetter() }) MASK_TOKEN
+            else token
         }
+        // Kode 3 digit berdiri sendiri (issue #2240) — sengaja
+        // TERAKHIR: bila jalan sebelum CODE_TOKENS, "123" di
+        // dalam token campuran "AB123CD" tertopeng duluan dan
+        // sisa hurufnya bocor utuh.
+        return SHORT_DIGIT_CODE.replace(tokensMasked, MASK_TOKEN)
     }
 }

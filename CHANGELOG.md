@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penopengan OTP kini menutup lagi token campuran sampai 64 aksara dan kode huruf-saja khas verifikasi (6–8 aksara): keduanya tidak lagi diteruskan utuh ke Telegram walau penopengan aktif (regresi #2229, dipulihkan). Kode 3 digit berdiri sendiri ("Kode: 123") dan grup digit yang terbelah baris-baru ("123\n456") kini ikut tertopeng. Batas yang tersisa: kode huruf-saja di luar 6–8 aksara dan token campuran 65+ aksara belum tertopeng (tak bisa dibedakan dari kata biasa lewat pola saja).
+
 - Kredensial Telegram yang mati kini memunculkan pengingat lokal di HP (sekali per 6 jam, teks samaran yang sama dengan pengingat auth layanan) saat pertama terdeteksi dan selama blokir auth berulang, dan pengingat itu dibatalkan otomatis begitu kirim sukses lagi; laporan drop/kedaluwarsa antrean kini tetap berjalan walau auth gagal, bukan terhenti sebelum `reportDrops`.
 
 - Alert matinya Device Admin kini dicoba kirim langsung (HTTP sinkron best-effort, batas 10 detik, di benang receiver — bukan benang utama) sebelum jatuh ke antrean, supaya tak kalah balapan dengan uninstall; bila kirim langsung berhasil, pesan tak lagi diantrekan (hindari duplikat). Nilai kembali `addMessage()` kini dicek di `AdminReceiver`, `ShutdownReceiver`, dan `BootReceiver` — kegagalan persist antrean dicatat ke log, bukan hilang senyap.

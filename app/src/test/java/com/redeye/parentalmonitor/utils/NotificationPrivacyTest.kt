@@ -108,20 +108,60 @@ class NotificationPrivacyTest {
     }
 
     @Test
-    fun leavesPlainSentencesAndLongTokensUntouched() {
+    fun plainSentencesMaskCodeShapedWords() {
+        // #2229 (dipulihkan #2240): kata huruf-saja 6-8 aksara
+        // ikut tertopeng di dalam pesan berkonteks OTP — harga
+        // yang diterima: kata biasa sepanjang itu ("dikirim",
+        // "aplikasi", "selesai") ikut tertutup. mask() hanya
+        // jalan bila shouldMask() benar, jadi pesan biasa
+        // tanpa penanda OTP/kode tidak tersentuh.
         assertEquals(
-            "Kode verifikasi sudah dikirim ke aplikasi Anda",
+            "Kode verifikasi sudah •••• ke •••• Anda",
             NotificationPrivacy.mask("Kode verifikasi sudah dikirim ke aplikasi Anda")
         )
-        // #654: batas atas token kode dinaikkan 10 -> 16 agar kode OTP
-        // alfanumerik yang lebih panjang ikut tertopeng; token yang lebih
-        // panjang lagi (ID transaksi dsb.) tetap utuh seperti sebelumnya.
+        // Token campuran 17+ aksara kini tertopeng (#2229):
+        // "TRXAB12CD34EF56GH" (20 aksara) dan "selesai"
+        // (7 huruf) sama-sama tertutup.
         assertEquals("kode ••••", NotificationPrivacy.mask("kode AB12CD34EF5"))
         assertEquals("kode ••••", NotificationPrivacy.mask("kode A1B2C3D4E5F6"))
         assertEquals(
-            "ID transaksi TRXAB12CD34EF56GH selesai",
+            "ID transaksi •••• ••••",
             NotificationPrivacy.mask("ID transaksi TRXAB12CD34EF56GH selesai")
         )
+    }
+
+    @Test
+    fun regresi2229TokenPanjangDanKodeHurufSajaTertopeng() {
+        // #2240 (regresi #2229, diperbaiki c871912 lalu
+        // dikembalikan a01a0cd): token campuran 17+ aksara
+        // dan kode huruf-saja 6-8 aksara wajib tertopeng.
+        assertEquals("Kode verifikasi Anda: ••••", NotificationPrivacy.mask("Kode verifikasi Anda: aB3dE5fG7hJ9kL2mN"))
+        assertEquals("Kode verifikasi Anda: ••••", NotificationPrivacy.mask("Kode verifikasi Anda: aB3dE5fG7hJ9kL2mN4pQ"))
+        assertEquals("Kode Anda: ••••", NotificationPrivacy.mask("Kode Anda: AbCdEf"))
+        assertEquals("Kode Anda: ••••", NotificationPrivacy.mask("Kode Anda: AbCdEfGh"))
+        // Kontrol: huruf-saja 5 aksara bukan panjang khas kode.
+        assertEquals("Kode Anda: AbCdE", NotificationPrivacy.mask("Kode Anda: AbCdE"))
+        // Batas atas 64 (issue #2229): token 65+ aksara masih
+        // lolos — batas yang diterima, bukan target.
+        val token65 = "A1".repeat(32) + "B"
+        assertEquals("kode $token65", NotificationPrivacy.mask("kode $token65"))
+    }
+
+    @Test
+    fun varianBaru2240KodeTigaDigitDanGrupBelahBaris() {
+        // Kode <4 digit: "Kode: 123" dulu lolos utuh karena
+        // DIGIT_GROUPS butuh >=4 digit.
+        assertEquals("Kode: ••••", NotificationPrivacy.mask("Kode: 123"))
+        // Grup digit terbelah baris-baru: "123\n456" dulu
+        // terbelah jadi dua potong 3 digit yang lolos.
+        assertEquals("Kode Anda ••••", NotificationPrivacy.mask("Kode Anda 123\n456"))
+        assertEquals("Kode Anda ••••", NotificationPrivacy.mask("Kode Anda 123\n4567"))
+        assertEquals("Kode Anda ••••", NotificationPrivacy.mask("Kode Anda 123\r\n456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\n456"))
+        // Gerbangnya TIDAK berubah: angka 3 digit di pesan
+        // biasa tetap tidak memicu penopengan.
+        assertFalse(NotificationPrivacy.hasCode("kode 123"))
+        assertFalse(NotificationPrivacy.shouldMask("antrian 123 di loket"))
     }
 
     @Test
