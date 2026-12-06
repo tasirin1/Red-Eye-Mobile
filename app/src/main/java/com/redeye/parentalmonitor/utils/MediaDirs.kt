@@ -33,6 +33,18 @@ object MediaDirs {
 
     private fun migrasi(context: Context, tujuan: File) {
         try {
+            // Sapu sisa .mig yatim (issue #2232): proses
+            // mati di tengah penyalinan migrasi meninggalkan
+            // camera_*.mig yang tak ditengok siapa pun
+            // selamanya. Yang berumur >1 jam pasti sisa —
+            // migrasi aktif menuliskannya baru saja.
+            try {
+                val batasMig = System.currentTimeMillis() - 60 * 60_000L
+                tujuan.listFiles { f -> f.isFile && f.name.endsWith(".mig") && f.lastModified() in 1 until batasMig }?.forEach {
+                    try { it.delete() } catch (_: Exception) { }
+                }
+            } catch (_: Exception) {
+            }
             val lama = context.cacheDir ?: return
             if (lama.absolutePath == tujuan.absolutePath) return
             lama.listFiles()?.forEach { f ->

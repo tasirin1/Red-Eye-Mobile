@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Sisa salinan migrasi media yang yatim karena proses mati di tengah penyalinan kini disapu pada migrasi berikutnya: tidak ada lagi sampah berkas permanen yang tak ditengok siapa pun.
+
 - Pemulihan volume dering dari simpanan lama kini berplafon umur mutlak 7 hari di semua klausul: simpanan berhari-hari tidak lagi menimpa volume alarm yang sengaja dinaikkan pemilik.
 
 - Jalur tombol menu x: kini hanya meneruskan perintah yang benar-benar diterbitkan tombol menu sendiri: data callback liar tidak lagi bisa menyuntikkan perintah arbitrer lewat parser ini.
