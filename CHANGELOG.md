@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Petunjuk pasangan yang gagal terkirim (jaringan, batas laju, atau dibatalkan) kini melepaskan kembali jatah petunjuk 1 jamnya, dan pembatalan korutin diteruskan dengan benar — petunjuk bisa dicoba lagi pada pemicu berikutnya.
+
 - Dua catatan kegagalan penyegaran instans kini mencatat pesan kesalahan yang sudah diredaksi, bukan tumpukan jejak utuh dari jalur penyimpanan kredensial.
 
 - Penanda rekaman/foto terputus kini dipertahankan sampai kabar kehilangannya benar-benar masuk antrean: kegagalan antre sesaat tidak lagi menghapus satu-satunya bukti kejadian itu secara permanen.

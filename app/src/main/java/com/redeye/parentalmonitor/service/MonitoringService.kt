@@ -2378,6 +2378,14 @@ class MonitoringService : Service() {
             false
         }
     }
+    // Lepas klaim slot petunjuk (issue #2156): klaim yang
+    // kirimnya gagal (jaringan/429/dibatalkan) dikembalikan
+    // agar jatah 1 jam tak hangus untuk petunjuk yang tak
+    // pernah sampai. remove(key, value) bersyarat: slot
+    // yang sudah diklaim ulang pemanggil lain tak disentuh.
+    private fun releaseHintSlot(key: String, claimedAt: Long) {
+        try { pairHintAt.remove(key, claimedAt) } catch (_: Exception) { }
+    }
     private val pairAttemptAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
     private val pairGlobalFails = java.util.concurrent.atomic.AtomicInteger(0)
     private val pairGlobalLockoutUntil = java.util.concurrent.atomic.AtomicLong(0L)
@@ -2585,6 +2593,7 @@ class MonitoringService : Service() {
     }
 
     private suspend fun sendPairHint(senderId: String) {
+        var klaimNow = 0L
         try {
             if (cachedOwnerId != 0L) return
             val token = try {
@@ -2600,15 +2609,23 @@ class MonitoringService : Service() {
             if (NetworkUtils.rateLimitedRemainMs() > 0L) return
             val now = android.os.SystemClock.elapsedRealtime()
             if (!claimHintSlot(senderId, now)) return
+            klaimNow = now
             val url = "https://api.telegram.org/bot${token}/sendMessage"
             val response = TelegramClient.api.sendMessage(url, TelegramMessage(chatId = senderId, text = "Pairing: buka link pairing dari Setup, atau kirim /start <chat ID> <kode pairing>.", parseMode = null))
             if (response.code() == 429) {
                 val retryAfter = try { NetworkUtils.parseRetryAfter(response.errorBody()?.string()) } catch (_: Exception) { 5L }
                 NetworkUtils.noteRateLimited(retryAfter)
+                releaseHintSlot(senderId, klaimNow)
             } else if (!response.isSuccessful) {
                 try { response.errorBody()?.close() } catch (_: Exception) { }
+                releaseHintSlot(senderId, klaimNow)
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Batal diteruskan (doktrin #1013) + slot dilepas.
+            if (klaimNow > 0L) releaseHintSlot(senderId, klaimNow)
+            throw e
         } catch (_: Exception) {
+            if (klaimNow > 0L) releaseHintSlot(senderId, klaimNow)
         }
     }
 
