@@ -28,6 +28,8 @@
 
 - Kunci percobaan restore (`restore_pin_last_key`) tidak lagi SHA-256 polos tanpa garam: kini PBKDF2-HMAC-SHA256 100.000 iterasi (pola #2248) dengan garam deterministik dari berkas (16 byte pertama SHA-256 isi blob), jadi PIN backup numerik tidak lagi bisa ditebak lewat hash cepat dari prefs terdekripsi — satu tebakan kini ~52 ms, ~50.000x lebih lambat dari SHA-256 sekali jalan. Garam harus deterministik agar percobaan (berkas, PIN) yang sama tetap dikenali sebagai duplikat (#873); format keluaran tetap hex 64 aksara, dan kunci lama (SHA-256) tak pernah sama dengan kunci baru sehingga percobaan pertama sesudah upgrade selalu terhitung (fail-closed).
 
+- Tiga situs log kini menyerahkan rahasia ke `Redact.token()` seperti `CrashReporter`: `Background.runCritical` (rahasia diambil dari `PreferencesManager.peekInstance()`, tanpa membuat baru) dan dua situs `MessageQueue` (gagal buka ulang antrean, gagal baca antrean) kini menutup token/chat/PIN/rahasia restore dalam pesan exception — sebelumnya fallback hanya menutup pola token Telegram dan chat ID, sehingga rahasia restore 64-hex, PIN, atau kode pairing yang terbawa pesan exception bisa tercatat plaintext di logcat.
+
 ## [1.6.715] - 2026-12-06
 
 ### Fixed

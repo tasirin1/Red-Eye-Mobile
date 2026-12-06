@@ -126,6 +126,23 @@ object Background {
         }
     )
 
+    // Rahasia untuk redaksi log (issue #2251):
+    // pool ini generik tanpa Context, jadi rahasia
+    // diambil dari PreferencesManager yang sudah ada
+    // (peekInstance — tanpa membuat baru) agar pesan
+    // exception dari blok kritis ikut tertutup
+    // token/chat/PIN/rahasia restore, seperti
+    // CrashReporter. Sebelum PreferencesManager ada,
+    // redaksi memakai fallback seperti dulu.
+    private fun secretsUntukRedaksi(): Array<String> {
+        return try {
+            val prefs = com.redeye.parentalmonitor.data.PreferencesManager.peekInstance() ?: return emptyArray()
+            arrayOf(prefs.botToken, prefs.chatId, prefs.accessPin, prefs.peekRestoreCodeSecret())
+        } catch (_: Exception) {
+            emptyArray()
+        }
+    }
+
     fun runCritical(block: () -> Unit) {
         critical.execute {
             try {
@@ -137,7 +154,7 @@ object Background {
                 // ikut terhitung menuju mode aman, padahal
                 // Exception yang setara hanya menggagalkan
                 // tugas itu sendiri.
-                android.util.Log.e("Background", "runCritical block failed (${e.javaClass.simpleName}): ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}", e)
+                android.util.Log.e("Background", "runCritical block failed (${e.javaClass.simpleName}): ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi())}", e)
             }
         }
     }

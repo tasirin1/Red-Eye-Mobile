@@ -288,6 +288,25 @@ class MessageQueue private constructor(context: Context) {
         }
     }
 
+    // Rahasia untuk redaksi log (issue #2251): pola
+    // CrashReporter — token/chat/PIN/rahasia restore
+    // diserahkan eksplisit agar pesan exception yang
+    // membawanya tertutup; tanpa rahasia, fallback
+    // Redact.token hanya menutup pola token Telegram
+    // + chat ID, bukan rahasia restore 64-hex, PIN
+    // 6-8 digit, atau kode pairing 6 digit.
+    // Nilai kosong dilewati Redact.token; bila
+    // PreferencesManager belum ada/gagal dibaca,
+    // redaksi jatuh ke fallback seperti dulu.
+    private fun secretsUntukRedaksi(): Array<String> {
+        return try {
+            val prefs = PreferencesManager.getInstance(appContext)
+            arrayOf(prefs.botToken, prefs.chatId, prefs.accessPin, prefs.peekRestoreCodeSecret())
+        } catch (_: Exception) {
+            emptyArray()
+        }
+    }
+
     fun reopenAfterStorageReset() {
         synchronized(lock) {
             // Era buku besar berganti di sini sama
@@ -353,7 +372,7 @@ class MessageQueue private constructor(context: Context) {
                 persistedCorruptDrops = 0L
                 clearTakenUnpersistedLocked()
                 dropsDirty = false
-                android.util.Log.w("MessageQueue", "Queue reopen failed, using volatile: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}")
+                android.util.Log.w("MessageQueue", "Queue reopen failed, using volatile: ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi())}")
             }
         }
     }
@@ -1085,7 +1104,7 @@ class MessageQueue private constructor(context: Context) {
             // batas bawah corrupt, selaras doktrin kedua
             // blob tak terbaca di tangga parse.
             bacaUtamaMelempar = true
-            android.util.Log.w("MessageQueue", "Queue read failed, trying backup value: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}")
+            android.util.Log.w("MessageQueue", "Queue read failed, trying backup value: ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi())}")
         }
         if (bacaUtamaMelempar) {
             val bakJson = try { sharedPreferences?.getString(KEY_QUEUE_BAK, null) } catch (_: Exception) { null }
