@@ -2107,19 +2107,27 @@ class MonitoringService : Service() {
         // yang sama dengan foto patroli sebelumnya —
         // laporan teks + posisi tetap terkirim, dan
         // putaran ber-gerak berikutnya memotret lagi.
+        var fotoGugur = false
         if (!dariCacheGerak) {
             try {
                 captureAndSendPhoto()
             } catch (_: Exception) {
+                fotoGugur = true
             }
         }
         // Stempel throttle ditulis di AKHIR putaran (issue #751): putaran
         // yang gugur oleh pengecualian di tengah tidak ikut menekan
         // putaran berikutnya. Laporan yang terantre tetap terhitung
         // berjalan — memang sudah diterima antrean untuk dikirim.
-        try {
-            preferencesManager.setPatrolLast(System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
-        } catch (_: Exception) { }
+        // Putaran yang fotonya gugur oleh pengecualian juga tak
+        // menulis stempel (issue #2143): pengecualiannya ditelan
+        // di atas, jadi tanpa penanda ini putaran berikutnya ikut
+        // tertunda satu interval walau foto tak pernah terambil.
+        if (!fotoGugur) {
+            try {
+                preferencesManager.setPatrolLast(System.currentTimeMillis(), android.os.SystemClock.elapsedRealtime())
+            } catch (_: Exception) { }
+        }
     }
 
     // Sisa waktu sampai akhir jendela malam (05:00) terdekat
