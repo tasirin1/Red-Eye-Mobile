@@ -1132,7 +1132,12 @@ class PreferencesManager(context: Context) {
                         editor.putLong(KEY_RESTORE_PIN_LOCKOUT_UNTIL, hasil.second)
                             .putLong(KEY_RESTORE_PIN_LOCKOUT_ELAPSED_START, android.os.SystemClock.elapsedRealtime())
                     }
-                    editor.commit()
+                    // Hasil commit dinilai (issue #2180):
+                    // commit yang gagal tulis membiarkan
+                    // lockout hanya hidup di peta in-memory —
+                    // hilang saat proses mati. Satu percobaan
+                    // ulang menutup kegagalan sesaat.
+                    if (!editor.commit()) editor.commit()
                 } catch (_: Exception) {
                 }
             }
@@ -1153,7 +1158,8 @@ class PreferencesManager(context: Context) {
                     editor.putLong(KEY_ACCESS_PIN_LOCKOUT_UNTIL, hasil.second)
                         .putLong(KEY_ACCESS_PIN_LOCKOUT_ELAPSED_START, android.os.SystemClock.elapsedRealtime())
                 }
-                editor.commit()
+                // Hasil commit dinilai (issue #2180).
+                if (!editor.commit()) editor.commit()
             } catch (_: Exception) {
             }
             return hasil
@@ -1226,7 +1232,8 @@ class PreferencesManager(context: Context) {
                 } else {
                     editor.putInt(KEY_RESTORE_CODE_FAIL_COUNT, fails)
                 }
-                editor.commit()
+                // Hasil commit dinilai (issue #2180).
+                if (!editor.commit()) editor.commit()
             } catch (_: Exception) {
             }
             return terkunci

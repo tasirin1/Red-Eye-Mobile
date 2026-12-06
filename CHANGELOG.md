@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pencatatan lockout PIN/kode kini menilai hasil simpannya dan mencoba sekali lagi bila gagal tulis, agar kunci anti-tebakan tidak hanya hidup di ingatan lalu lenyap saat aplikasi mati.
+
 - Bila layanan berhenti saat rekaman sudah selesai dan tinggal diunggah, kabar ke pemilik kini menyebut unggahnya yang terputus dan rekamannya utuh — bukan lagi rekaman terputus di tengah yang menyesatkan.
 
 - Bila keadaan jaringan sesaat tak terbaca (mis. saat berpindah Wi-Fi ke seluler), jaringan kini dianggap terukur: media ditahan dulu daripada langsung terunggah menghabiskan kuota seluler.
