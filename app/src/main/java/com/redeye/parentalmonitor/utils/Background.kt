@@ -130,7 +130,13 @@ object Background {
         critical.execute {
             try {
                 block()
-            } catch (e: Exception) {
+            } catch (e: Throwable) {
+                // Throwable, bukan hanya Exception (issue
+                // #2163, pola #1725): Error yang lolos dari
+                // pool kritis naik ke handler crash fatal dan
+                // ikut terhitung menuju mode aman, padahal
+                // Exception yang setara hanya menggagalkan
+                // tugas itu sendiri.
                 android.util.Log.e("Background", "runCritical block failed (${e.javaClass.simpleName}): ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}", e)
             }
         }
@@ -141,7 +147,10 @@ object Background {
             receivers.execute {
                 try {
                     block()
-                } catch (_: Exception) {
+                } catch (_: Throwable) {
+                    // Throwable (issue #2163): Error dari
+                    // tugas receiver tak boleh naik ke handler
+                    // fatal; finish() di finally tetap jalan.
                 } finally {
                     try {
                         pendingResult?.finish()
