@@ -74,6 +74,29 @@ class TelegramSendPolicyTest {
     }
 
     @Test
+    fun labelKirimanUlangMenandaiTakPasti() {
+        // Audit 2283: salinan antrean dari percobaan kirim
+        // langsung yang habis waktu (nasib tak diketahui —
+        // server mungkin sudah memproses POST) dilabeli
+        // kiriman ulang, pola #1671 pada media — pemilik
+        // tahu salinan sebelumnya mungkin sudah sampai,
+        // bukan dua alert identik tanpa penjelasan. Teks
+        // asal utuh di depan, label menempel di akhir.
+        val label = " (pengiriman ulang — salinan sebelumnya mungkin sudah sampai)"
+        assertEquals("alert$label", TelegramSendPolicy.labelKirimanUlang("alert"))
+        assertTrue(TelegramSendPolicy.labelKirimanUlang("⚠️ Admin dimatikan").startsWith("⚠️ Admin dimatikan"))
+        assertTrue(TelegramSendPolicy.labelKirimanUlang("x").endsWith(label))
+        // Tiga keadaan hasil kirim langsung berjangka ada
+        // dan berbeda — Boolean tak bisa membedakan habis
+        // waktu (tak-pasti) dari gagal yang terlihat.
+        val hasil = TelegramSendPolicy.HasilKirimLangsung.values()
+        assertEquals(3, hasil.size)
+        assertTrue(hasil.contains(TelegramSendPolicy.HasilKirimLangsung.TERKIRIM))
+        assertTrue(hasil.contains(TelegramSendPolicy.HasilKirimLangsung.GAGAL))
+        assertTrue(hasil.contains(TelegramSendPolicy.HasilKirimLangsung.TAK_PASTI))
+    }
+
+    @Test
     fun transientAndRejected() {
         assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(false, false, 408, null))
         assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(false, false, 500, null))

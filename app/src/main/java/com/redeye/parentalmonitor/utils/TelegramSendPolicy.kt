@@ -55,4 +55,26 @@ object TelegramSendPolicy {
         val value = id.asString.toLongOrNull() ?: return false
         return value > 0
     }
+
+    // Audit 2283: hasil kirim langsung berjangka (timeout) —
+    // tiga keadaan, bukan Boolean. `withTimeoutOrNull` yang
+    // habis di tengah kirim (respons belum tiba) TIDAK
+    // membuktikan gagal: server mungkin sudah memproses
+    // POST sebelum pembatalan sampai — Bot API tak punya
+    // idempotensi (#1231), jadi ulangan buta mengirim
+    // duplikat. TAK_PASTI = tak ada respons yang terlihat
+    // dalam batas waktu; GAGAL = penolakan/putus yang
+    // terlihat (respons error, 429, pengecualian) sehingga
+    // server dipastikan belum mengirim.
+    enum class HasilKirimLangsung {
+        TERKIRIM, GAGAL, TAK_PASTI
+    }
+
+    // Audit 2283: label kiriman ulang tak-pasti (pola
+    // #1671 pada media) — salinan antrean dari percobaan
+    // yang habis waktu ditandai agar pemilik tahu salinan
+    // sebelumnya mungkin sudah sampai, bukan dua alert
+    // yang identik tanpa penjelasan.
+    fun labelKirimanUlang(teks: String): String =
+        "$teks (pengiriman ulang — salinan sebelumnya mungkin sudah sampai)"
 }

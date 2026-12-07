@@ -122,7 +122,12 @@ class AdminReceiver : DeviceAdminReceiver() {
     // bukan hanya antrean — antrean async kalah balapan
     // dengan uninstall sesudah admin dimatikan. Berhasil
     // langsung = tak perlu antre (hindari duplikat); gagal
-    // = antre + jadwalkan seperti sebelumnya. Dijalankan di
+    // = antre + jadwalkan seperti sebelumnya. Audit 2283:
+    // hasil TAK_PASTI (habis waktu, nasib kirim tak
+    // diketahui) tetap diantre agar alert tak hilang —
+    // arah gagal aman — tapi salinan antreannya dilabeli
+    // kiriman ulang supaya pemilik tahu salinan langsung
+    // mungkin sudah sampai. Dijalankan di
     // benang Background.runReceiver, bukan benang utama (ANR).
     private fun kirimAlertAdmin(appContext: Context, teks: String) {
         try {
@@ -135,9 +140,17 @@ class AdminReceiver : DeviceAdminReceiver() {
             // dan antrean sekaligus, pola yang sama dengan ShutdownReceiver
             // (#2279); alert saat login tak berubah.
             if (!prefs.isConfigured() || prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring || awaitingOwnerLogin(prefs)) return
-            if (kirimLangsung(appContext, prefs, teks)) return
+            val hasil = kirimLangsung(appContext, prefs, teks)
+            if (hasil == com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.TERKIRIM) return
+            // Audit 2283: TAK_PASTI diantre dengan label kiriman
+            // ulang (pola #1671); GAGAL diantre apa adanya.
+            val teksAntre = if (hasil == com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.TAK_PASTI) {
+                com.redeye.parentalmonitor.utils.TelegramSendPolicy.labelKirimanUlang(teks)
+            } else {
+                teks
+            }
             val masukAntrean = try {
-                com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage(teks, true)
+                com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage(teksAntre, true)
             } catch (_: Exception) {
                 false
             }
@@ -170,15 +183,22 @@ class AdminReceiver : DeviceAdminReceiver() {
     // langsung — pola MonitoringService.sendDirect (gerbang
     // blokir-auth + rate-limit global tetap berlaku; 429 ikut
     // mengajari gerbang). Batas 10 dtk: jendela goAsync
-    // receiver tak memberi waktu lebih; gagal = false dan
-    // pemanggil jatuh ke antrean.
-    private fun kirimLangsung(appContext: Context, prefs: com.redeye.parentalmonitor.data.PreferencesManager, teks: String): Boolean {
+    // receiver tak memberi waktu lebih. Audit 2283: hasil
+    // tiga keadaan (TelegramSendPolicy.HasilKirimLangsung),
+    // bukan Boolean — habis waktu (null dari
+    // withTimeoutOrNull) adalah TAK_PASTI, bukan GAGAL:
+    // respons yang tiba sesudah 10 dtk berarti server
+    // mungkin sudah memproses POST sebelum pembatalan
+    // sampai, dan pemanggil yang mengantre buta mengirim
+    // duplikat. Hanya penolakan/putus yang terlihat yang
+    // dinilai GAGAL.
+    private fun kirimLangsung(appContext: Context, prefs: com.redeye.parentalmonitor.data.PreferencesManager, teks: String): com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung {
         return try {
-            if (com.redeye.parentalmonitor.utils.NetworkUtils.isAuthBlocked(prefs)) return false
-            if (com.redeye.parentalmonitor.utils.NetworkUtils.rateLimitedRemainMs() > 0L) return false
+            if (com.redeye.parentalmonitor.utils.NetworkUtils.isAuthBlocked(prefs)) return com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.GAGAL
+            if (com.redeye.parentalmonitor.utils.NetworkUtils.rateLimitedRemainMs() > 0L) return com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.GAGAL
             val token = try { prefs.botToken } catch (_: Exception) { "" }
             val chatId = try { prefs.chatId } catch (_: Exception) { "" }
-            if (token.isEmpty() || chatId.isEmpty()) return false
+            if (token.isEmpty() || chatId.isEmpty()) return com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.GAGAL
             runBlocking {
                 withTimeoutOrNull(10_000L) {
                     val response = TelegramClient.api.sendMessage(
@@ -188,21 +208,25 @@ class AdminReceiver : DeviceAdminReceiver() {
                     if (response.code() == 429) {
                         val retryAfter = try { com.redeye.parentalmonitor.utils.NetworkUtils.parseRetryAfter(response.errorBody()?.string()) } catch (_: Exception) { 5L }
                         com.redeye.parentalmonitor.utils.NetworkUtils.noteRateLimited(retryAfter)
-                        false
+                        com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.GAGAL
                     } else {
                         if (!response.isSuccessful) {
                             try { response.errorBody()?.close() } catch (_: Exception) { }
                         }
                         // Audit 2263: ok:true saja bukan bukti kirim — wajib ada
                         // result.message_id sah (gerbang #2261); tanpa itu
-                        // false agar pemanggil jatuh ke antrean.
-                        response.isSuccessful && response.body()?.ok == true &&
-                            com.redeye.parentalmonitor.utils.TelegramSendPolicy.hasValidMessageId(response.body()?.result)
+                        // GAGAL agar pemanggil jatuh ke antrean.
+                        if (response.isSuccessful && response.body()?.ok == true &&
+                            com.redeye.parentalmonitor.utils.TelegramSendPolicy.hasValidMessageId(response.body()?.result)) {
+                            com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.TERKIRIM
+                        } else {
+                            com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.GAGAL
+                        }
                     }
-                } ?: false
+                } ?: com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.TAK_PASTI
             }
         } catch (_: Exception) {
-            false
+            com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.GAGAL
         }
     }
 }
