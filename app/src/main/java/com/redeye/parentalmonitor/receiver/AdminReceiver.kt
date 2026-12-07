@@ -48,7 +48,13 @@ class AdminReceiver : DeviceAdminReceiver() {
                 try { com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(appContext) } catch (_: Exception) { }
                 try {
                     val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
-                    if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
+                    // Audit 2281: jangan antre hitungan gagal buka-kunci pra-login —
+                    // sesudah /logout, hitungan pemegang HP saat ini terantre lalu
+                    // dilepas ke siapa pun yang login berikut (pola #2270). Jalur
+                    // utama ke layanan sudah digerbang kirim pra-login di
+                    // sendToTelegramStatus, jadi hanya jalur darurat antrean ini
+                    // yang bocor; alert saat login tak berubah.
+                    if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring && !awaitingOwnerLogin(prefs)) {
                         com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage(
                             if (attempts >= 0) "🔐 <b>Percobaan buka kunci gagal</b>\nAda $attempts percobaan PIN salah tercatat di HP ini."
                             else "🔐 <b>Percobaan buka kunci gagal</b>\nAda percobaan PIN salah di HP ini (jumlah pastinya tak terbaca).",

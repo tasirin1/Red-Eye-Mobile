@@ -53,8 +53,13 @@ class PackageChangeReceiver : BroadcastReceiver() {
         } catch (_: Exception) {
             return
         }
+        // Audit 2281: jangan kumpulkan alert paket pra-login — sesudah
+        // /logout, "Aplikasi baru dipasang/dihapus" pemegang HP saat ini
+        // terantre lalu dilepas ke siapa pun yang login berikut (pola
+        // #2270: drop di titik kumpul, bukan tahan di antrean); alert
+        // saat login tak berubah.
         val active = try {
-            prefs.isConfigured() && prefs.isMonitoringEnabled && !prefs.monitoringPaused && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring && prefs.a11yAppAlert
+            prefs.isConfigured() && prefs.isMonitoringEnabled && !prefs.monitoringPaused && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring && prefs.a11yAppAlert && !awaitingOwnerLogin(prefs)
         } catch (_: Exception) {
             false
         }
@@ -104,6 +109,23 @@ class PackageChangeReceiver : BroadcastReceiver() {
             MessageQueue.getInstance(context).addMessage(text, true)
             MessageScheduler.scheduleMessageSend(context)
         } catch (_: Exception) {
+        }
+    }
+
+    // Audit 2281: gerbang pra-login jalur alert paket — keputusan
+    // murni di OwnerAccess.awaitingLoginNoCache (diuji di OwnerAccessTest,
+    // #2279), salinan pola ShutdownReceiver/AdminReceiver: PIN aktif tanpa
+    // owner berarti owner belum /login. Gagal baca mengembalikan false —
+    // kirim langsung tetap mustahil saat itu karena token/chat ikut
+    // terbaca default kosong, dan antrean yang sempat ditulis ditahan
+    // worker sampai login berikut.
+    private fun awaitingOwnerLogin(prefs: PreferencesManager): Boolean {
+        return try {
+            com.redeye.parentalmonitor.utils.OwnerAccess.awaitingLoginNoCache(
+                prefs.ownerUserId, prefs.accessPin.isNotEmpty()
+            )
+        } catch (_: Exception) {
+            false
         }
     }
 }
