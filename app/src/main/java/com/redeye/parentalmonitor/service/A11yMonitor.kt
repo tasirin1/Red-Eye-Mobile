@@ -1672,6 +1672,22 @@ object A11yMonitor {
         }
     }
 
+    // Audit 2271: gerbang pra-login jalur alert — sama seperti
+    // ownerLoginPending() di SendMessageWorker (#675): PIN aktif
+    // tanpa owner berarti owner belum /login. Objek ini tak
+    // punya cache kredensial seperti MonitoringService, jadi
+    // baca prefs langsung; gagal baca mengembalikan false
+    // (pola worker yang sama) — pengiriman tetap ditahan
+    // worker sampai login berikut.
+    private fun awaitingOwnerLogin(context: Context): Boolean {
+        return try {
+            val manager = prefs ?: PreferencesManager.getInstance(context.applicationContext).also { prefs = it }
+            manager.accessPin.isNotEmpty() && manager.ownerUserId == 0L
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun monitoringActive(manager: PreferencesManager): Boolean {
         return try {
             manager.isMonitoringEnabled && !manager.monitoringPaused && !manager.userDisabledMonitoring && manager.userConsentedMonitoring
@@ -1769,6 +1785,20 @@ object A11yMonitor {
     // harus terlihat agar cap bisa dibatalkan — sebelumnya hasil
     // dibuang dan alert hilang sementara jedanya tetap terpakai.
     private fun sendAlert(context: Context, text: String): Boolean {
+        // Audit 2271: jangan kumpulkan alert pra-login —
+        // kata pantau, tamper, dan alert malam yang terdeteksi
+        // sesudah logout akan terantre lalu dilaporkan ke
+        // siapa pun yang login berikut. Satu gerbang di sini
+        // menutup semua pemanggil (handleContent, blockTamper,
+        // alert buka-app malam, alert malam sesi) — pemanggil
+        // sudah mengembalikan cap/jedanya bila antre menolak
+        // (issue #811), jadi false di sini memulihkan keadaan
+        // seperti alert tak pernah dicoba. monitoringActive
+        // TIDAK diubah: ia juga menjaga pencatatan sesi/
+        // screentime lokal yang tetap jalan pra-login; aksi
+        // proteksi tamper (tutup layar) di blockTamper juga
+        // tetap jalan, hanya laporannya yang ditahan.
+        if (awaitingOwnerLogin(context)) return false
         return try {
             val queued = MessageQueue.getInstance(context).addMessage(text, true)
             if (queued) MessageScheduler.scheduleMessageSend(context)
