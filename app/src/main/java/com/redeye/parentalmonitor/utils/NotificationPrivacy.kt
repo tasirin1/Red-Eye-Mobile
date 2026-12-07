@@ -20,10 +20,13 @@ object NotificationPrivacy {
     // nyata yang dulu lolos utuh. Baris-baru/CR ditambahkan
     // pada issue #2240: "123\n456" dulu terbelah jadi dua
     // potong 3 digit yang masing-masing di bawah ambang.
+    // Tab/spasi non-breaking ditambahkan pada issue #2267:
+    // "123\t456" dan "123\u00A0456" tanpa kata kunci dulu lolos
+    // karena pemisahnya tak dikenal.
     // Konsekuensi yang diterima:
     // jam "12:30"/tanggal "12/05/2026" di dalam notifikasi
     // konteks-OTP ikut tertopeng (arah aman privasi).
-    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,./:\\n\\r_-]*\\d){3,}(?![ ,./:\\n\\r_-]*\\d)")
+    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,\\t\\u00A0./:\\n\\r_-]*\\d){3,}(?![ ,\\t\\u00A0./:\\n\\r_-]*\\d)")
     // Batas atas diperlonggar ke 64 (issue #2229):
     // {4,16} lama meloloskan token campuran 17+ aksara
     // UTUH karena lookahead melarang kecocokan parsial.

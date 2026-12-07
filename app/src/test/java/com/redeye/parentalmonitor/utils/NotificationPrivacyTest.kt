@@ -91,6 +91,20 @@ class NotificationPrivacyTest {
     }
 
     @Test
+    fun masksTabAndNbspSeparatedCodes() {
+        // #2267: pemisah tab / spasi non-breaking dulu tak
+        // dikenal pola grup digit, jadi OTP "123\t456" atau
+        // "123\u00A0456" tanpa kata kunci lolos utuh.
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\t456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u00A0456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\t456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\u00A0456"))
+        // Tanpa kata kunci pun gerbang menutup (issue #2136).
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\t456"))
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\u00A0456"))
+    }
+
+    @Test
     fun masksHyphenGroupedAlphanumericCodes() {
         // #660: kode bergrup-strip membelah token jadi potongan 2 karakter
         // yang terlalu pendek untuk pola digit maupun token menyambung.
