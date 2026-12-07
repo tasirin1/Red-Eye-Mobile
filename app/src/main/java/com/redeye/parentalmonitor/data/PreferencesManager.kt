@@ -909,8 +909,28 @@ class PreferencesManager(context: Context) {
                     // baru dihapus pemilik lewat Setup.
                     .putString(KEY_RESTORE_CONFIRMED_JSON, "")
                     .putLong(KEY_RESTORE_CONFIRMED_DEADLINE, 0L)
+                    // Audit 2266: residu kredensial ikut
+                    // dihapus di gelombang inti, bukan
+                    // bergantung pada gelombang 2 pemanggil
+                    // (Setup) yang berjalan sesudah panggilan
+                    // jaringan dan terlewat bila proses mati:
+                    // kode pairing + token hash perintah +
+                    // catatan error kredensial + rahasia
+                    // restore (dibuat ulang malas saat
+                    // dipakai lagi, seperti #2003).
+                    .putString(KEY_OWNER_PAIR_CODE, "")
+                    .putLong(KEY_OWNER_PAIR_AT, 0L)
+                    .putString(KEY_COMMANDS_TOKEN_HASH, "")
+                    .putString(KEY_CRED_ERROR, "")
+                    .putLong(KEY_CRED_ERROR_AT, 0L)
+                    .putLong(KEY_CRED_ERROR_ELAPSED, 0L)
+                    .remove(KEY_RESTORE_SECRET)
                 bumpCredentialGeneration(editor)
-                editor.commit()
+                // Commit yang membersihkan kode pasangan
+                // terserialkan dengan ensureOwnerPairCode
+                // (issue #1951): kunci pasangan diambil di
+                // dalam kunci kredensial di semua situs.
+                synchronized(pairCodeLock) { editor.commit() }
             }
         } catch (_: Exception) {
         }
@@ -2060,6 +2080,21 @@ class PreferencesManager(context: Context) {
                     .putString(KEY_OWNER_PAIR_CODE, "")
                     .putLong(KEY_OWNER_PAIR_AT, 0L)
                     .putString(KEY_COMMANDS_TOKEN_HASH, "")
+                    // Audit 2266: logout ikut membersihkan
+                    // residu kredensial dalam commit yang sama
+                    // (catatan restore terkonfirmasi, error
+                    // kredensial, rahasia restore, last
+                    // update id) — sebelumnya hanya dibersihkan
+                    // di jalur pemanggil atau tidak sama sekali.
+                    // Pembersihan restore-terkonfirmasi di
+                    // MonitoringService sesudahnya kini no-op.
+                    .putString(KEY_RESTORE_CONFIRMED_JSON, "")
+                    .putLong(KEY_RESTORE_CONFIRMED_DEADLINE, 0L)
+                    .putString(KEY_CRED_ERROR, "")
+                    .putLong(KEY_CRED_ERROR_AT, 0L)
+                    .putLong(KEY_CRED_ERROR_ELAPSED, 0L)
+                    .remove(KEY_RESTORE_SECRET)
+                    .putLong(KEY_LAST_UPDATE_ID, 0L)
                 if (ownerUserId != 0L) bumpCredentialGeneration(editor)
                 synchronized(pairCodeLock) { editor.commit() }
             }
