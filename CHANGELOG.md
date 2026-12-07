@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Catatan restore terkonfirmasi tidak lagi ditulis saat penyimpanan masih volatile: `saveRestoreConfirmed()` kini menolak bila `storageEncrypted` belum tegak — sebelumnya JSON kredensial lengkap + tenggat ditulis tanpa gerbang, sehingga konfirmasi saat KeyStore belum pulih hanya hidup di `MemoryPrefs` dan hilang senyap saat proses mati (jendela batal 60 detik gugur tanpa kabar). Gerbang sengaja hanya memeriksa flag, tanpa memanggil `requireEncryptedStorage()`: pemanggil di `MonitoringService` sudah melewati gerbang upgrade lewat verifikasi kode restore, dan `upgradeToPersistent()` bisa tidur antar-percobaan sehingga tak boleh dipanggil sambil memegang `restoreLock`; kegagalan simpan tetap ditangani jalur #1727 di pemanggil (restore lanjut di memori + pemilik diperingatkan). Keterjangkauan jalur ini saat volatile tetap belum terbukti (dugaan) — perbaikan bersifat defensif (#2291).
+
 ## [1.6.721] - 2026-12-07
 
 ### Fixed

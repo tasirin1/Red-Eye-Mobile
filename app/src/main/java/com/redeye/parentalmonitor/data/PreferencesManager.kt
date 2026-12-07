@@ -1893,7 +1893,20 @@ class PreferencesManager(context: Context) {
     // jatuh tempo seketika, menghapus jendela batal
     // 60 detik. Hasil commit dikembalikan agar
     // pemanggil bisa membedakan tersimpan/gagal.
+    // Gerbang volatile (issue #2291, defensif):
+    // JSON ini kredensial lengkap — jangan tulis
+    // selama penyimpanan belum terenkripsi. Sengaja
+    // HANYA memeriksa flag, tanpa memanggil
+    // requireEncryptedStorage(): pemanggil tunggal
+    // di MonitoringService sudah melewati gerbang
+    // upgrade lewat verifikasi kode restore, dan
+    // upgradeToPersistent() bisa tidur antar-percobaan
+    // — memanggilnya di sini berarti tidur sambil
+    // memegang restoreLock. Kegagalan di sini
+    // ditangani jalur #1727 di pemanggil (restore
+    // lanjut di memori + pemilik diperingatkan).
     fun saveRestoreConfirmed(json: String, deadline: Long): Boolean {
+        if (!storageEncrypted) return false
         return try {
             sharedPreferences.edit()
                 .putString(KEY_RESTORE_CONFIRMED_JSON, json)
