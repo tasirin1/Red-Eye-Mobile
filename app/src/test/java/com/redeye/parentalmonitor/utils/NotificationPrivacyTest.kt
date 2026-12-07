@@ -105,6 +105,30 @@ class NotificationPrivacyTest {
     }
 
     @Test
+    fun masksUnicodeSpaceSeparatedCodes() {
+        // #2290: pemisah spasi Unicode lain dulu tak dikenal
+        // pola grup digit — "123\u2003456" terbelah jadi dua
+        // grup 3 digit yang masing-masing di bawah ambang.
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u2003456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u202F456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u205F456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u3000456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u1680456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u200B456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u2009456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u200A456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\u2003456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\u200B456"))
+        // Tanpa kata kunci pun gerbang menutup (issue #2136).
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\u2003456"))
+        // Grup alfanumerik campuran berpisah spasi Unicode
+        // (GROUPED_CODES_SPACED dulu hanya spasi literal).
+        assertEquals("Kode Anda ••••", NotificationPrivacy.mask("Kode Anda AB12\u2003CD34\u2003EF56"))
+        // Kontrol #694 tetap: grup murni berspasi bukan kode.
+        assertEquals("Alamat RT 04 RW 05", NotificationPrivacy.mask("Alamat RT 04 RW 05"))
+    }
+
+    @Test
     fun masksHyphenGroupedAlphanumericCodes() {
         // #660: kode bergrup-strip membelah token jadi potongan 2 karakter
         // yang terlalu pendek untuk pola digit maupun token menyambung.

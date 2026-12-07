@@ -26,7 +26,13 @@ object NotificationPrivacy {
     // Konsekuensi yang diterima:
     // jam "12:30"/tanggal "12/05/2026" di dalam notifikasi
     // konteks-OTP ikut tertopeng (arah aman privasi).
-    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,\\t\\u00A0./:\\n\\r_-]*\\d){3,}(?![ ,\\t\\u00A0./:\\n\\r_-]*\\d)")
+    // Spasi Unicode lain ditambahkan pada issue #2290:
+    // "123\\u2003456" (en/em/thin space \\u2000-\\u200A, narrow
+    // no-break \\u202F, medium math \\u205F, ideographic \\u3000,
+    // ogham \\u1680, zero-width \\u200B) dulu terbelah jadi dua
+    // grup 3 digit yang masing-masing di bawah ambang {3,} —
+    // himpunan pemisah mengikuti #845 di MonitoringService.
+    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,\\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B./:\\n\\r_-]*\\d){3,}(?![ ,\\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B./:\\n\\r_-]*\\d)")
     // Batas atas diperlonggar ke 64 (issue #2229):
     // {4,16} lama meloloskan token campuran 17+ aksara
     // UTUH karena lookahead melarang kecocokan parsial.
@@ -49,7 +55,8 @@ object NotificationPrivacy {
     // Varian pemisah spasi hanya untuk grup yang SETIAP grupnya campuran
     // huruf+angka (AB12 CD34 EF56) — grup murni berspasi (alamat
     // "RT 04 RW 05", "AB 12 CD 34") sengaja tidak ditopeng (issue #694).
-    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})(?: (?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})){2,7}(?![\\p{L}\\p{N}])")
+    // Pemisah diperluas ke spasi Unicode/tab/NBSP (issue #2290).
+    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})(?:[ \\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B](?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})){2,7}(?![\\p{L}\\p{N}])")
 
     fun isOtp(text: String): Boolean = OTP_PATTERN.containsMatchIn(text)
 
