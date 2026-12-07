@@ -105,7 +105,11 @@ class ShutdownReceiver : BroadcastReceiver() {
                         if (!response.isSuccessful) {
                             try { response.errorBody()?.close() } catch (_: Exception) { }
                         }
-                        response.isSuccessful && response.body()?.ok == true
+                        // Audit 2263: ok:true saja bukan bukti kirim — wajib ada
+                        // result.message_id sah (gerbang #2261); tanpa itu
+                        // false agar pemanggil jatuh ke antrean.
+                        response.isSuccessful && response.body()?.ok == true &&
+                            com.redeye.parentalmonitor.utils.TelegramSendPolicy.hasValidMessageId(response.body()?.result)
                     }
                 } ?: false
             }

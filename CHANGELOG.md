@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Kirim langsung alert "Device Admin dimatikan" / "Perangkat dimatikan" kini wajib membawa `result.message_id` yang sah (gerbang #2261, `TelegramSendPolicy.hasValidMessageId`): respons `200 {"ok":true}` tanpa `message_id` tidak lagi dinilai terkirim — `kirimLangsung` mengembalikan false dan pemanggil jatuh ke antrean seperti jalur worker (#2263).
+
 ## [1.6.718] - 2026-12-07
 
 ### Security
