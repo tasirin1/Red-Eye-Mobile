@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.721] - 2026-12-07
+
 ### Fixed
 
 - Potret anggaran gagal pairing (`persistPairBudget()`) kini ditulis di bawah `loginPersistLock` yang sama dengan `persistLoginBudget()` (pola #2182): sebelumnya baca-lalu-tulis dua atomik tanpa kunci, sehingga dua `/start <kode salah>` bersamaan bisa mem-persist hitungan lebih kecil dari yang sebenarnya (potret basi menimpa keadaan lebih baru); kini baca-dan-tulis potret atomik terhadap persist lain, sementara ambang kunci 10 tebakan tetap ditegakkan `incrementAndGet` atomik (#2296).
