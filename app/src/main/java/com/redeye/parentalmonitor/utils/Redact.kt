@@ -55,10 +55,30 @@ object Redact {
     // cocokkan ulang ke TOKEN_FALLBACK — hanya ditopeng bila
     // bentuk rapatnya memang token (ekor 35+ aksara), bila tidak
     // teks asli dikembalikan utuh.
+    // Audit 2302: pola di atas merapatkan sampai DUA belahan
+    // tambahan, tetapi penggantinya HANYA menutup awalan
+    // tersingkat (per segmen) yang rapatnya sudah token —
+    // segmen terakhir yang tak diperlukan (mis. kata "ok"
+    // sesudah token, tes #2289) dibiarkan utuh. Menutup
+    // seluruh match sekaligus terbukti memakan kata itu
+    // (CI merah: tokenTerbelahSpasiAtauTabDitopeng :62).
     private fun samarkanTokenBelahSpasi(teks: String): String {
         return TOKEN_BELAH_SPASI.replace(teks) { cocok ->
-            val rapat = cocok.value.replace(SPASI_TAB, "")
-            if (TOKEN_FALLBACK.containsMatchIn(rapat)) "***" else cocok.value
+            val utuh = cocok.value
+            val rapat = StringBuilder()
+            var ujung = 0
+            var ketemu = false
+            for (segmen in SPASI_TAB.split(utuh)) {
+                val awal = utuh.indexOf(segmen, ujung)
+                if (awal < 0) break
+                rapat.append(segmen)
+                ujung = awal + segmen.length
+                if (TOKEN_FALLBACK.containsMatchIn(rapat.toString())) {
+                    ketemu = true
+                    break
+                }
+            }
+            if (!ketemu) utuh else "***" + utuh.substring(ujung)
         }
     }
 
