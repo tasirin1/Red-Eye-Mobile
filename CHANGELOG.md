@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.718] - 2026-12-07
+
 ### Security
 
 - Certificate pinning untuk `api.telegram.org` di ketiga klien Telegram (teks, media, poll): pin SHA-256 SPKI intermediate GoDaddy TLS Intermediate CA DV - R1v1 (primer, berlaku s.d. 2040) + GoDaddy TLS Root CA - R1 dan Go Daddy Root CA - G2 (cadangan, s.d. 2037). Perpanjangan leaf (~6 bulan) di bawah intermediate yang sama tidak mematahkan pin; rantai yang tak cocok gagal fail-closed tanpa fallback. Rotasi di luar rantai ini butuh rilis baru dengan pin baru.
