@@ -127,6 +127,28 @@ class TelegramSendPolicyTest {
     }
 
     @Test
+    fun klasifikasiGagalKirim2299() {
+        // Audit 2299: IOException dari sendMessage bukan
+        // bukti gagal — server mungkin sudah memproses POST
+        // sebelum koneksi putus (kontrak OkHttp: jaringan
+        // bisa gagal di tengah tukar-menukar sesudah server
+        // menerima). Hanya kegagalan yang terbukti terjadi
+        // sebelum ada byte terkirim yang GAGAL; IOException
+        // lain TAK_PASTI agar salinan antrean dilabeli.
+        val takPasti = TelegramSendPolicy.HasilKirimLangsung.TAK_PASTI
+        val gagal = TelegramSendPolicy.HasilKirimLangsung.GAGAL
+        assertEquals(takPasti, TelegramSendPolicy.klasifikasiGagalKirim(java.io.IOException("Connection reset by peer")))
+        assertEquals(takPasti, TelegramSendPolicy.klasifikasiGagalKirim(java.net.SocketTimeoutException("Read timed out")))
+        assertEquals(takPasti, TelegramSendPolicy.klasifikasiGagalKirim(java.net.SocketException("Broken pipe")))
+        assertEquals(takPasti, TelegramSendPolicy.klasifikasiGagalKirim(java.io.EOFException("Unexpected end of stream")))
+        assertEquals(takPasti, TelegramSendPolicy.klasifikasiGagalKirim(javax.net.ssl.SSLException("Connection reset by peer")))
+        assertEquals(gagal, TelegramSendPolicy.klasifikasiGagalKirim(java.net.UnknownHostException("api.telegram.org")))
+        assertEquals(gagal, TelegramSendPolicy.klasifikasiGagalKirim(java.net.ConnectException("Connection refused")))
+        assertEquals(gagal, TelegramSendPolicy.klasifikasiGagalKirim(javax.net.ssl.SSLHandshakeException("handshake failure")))
+        assertEquals(gagal, TelegramSendPolicy.klasifikasiGagalKirim(IllegalArgumentException("bukan IO")))
+    }
+
+    @Test
     fun transientAndRejected() {
         assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(false, false, 408, null))
         assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(false, false, 500, null))

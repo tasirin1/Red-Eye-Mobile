@@ -190,7 +190,14 @@ class AdminReceiver : DeviceAdminReceiver() {
     // respons yang tiba sesudah 10 dtk berarti server
     // mungkin sudah memproses POST sebelum pembatalan
     // sampai, dan pemanggil yang mengantre buta mengirim
-    // duplikat. Hanya penolakan/putus yang terlihat yang
+    // duplikat. Audit 2299: IOException dari sendMessage
+    // juga TAK_PASTI, bukan GAGAL — OkHttp bisa gagal di
+    // tengah tukar-menukar sesudah server menerima, jadi
+    // hanya kegagalan pra-kirim (DNS/connect/handshake,
+    // TelegramSendPolicy.klasifikasiGagalKirim) yang
+    // dinilai GAGAL; IOException lain dilabeli pemanggil
+    // sebagai kiriman ulang. Hanya penolakan yang terlihat
+    // (respons error, 429) dan kegagalan pra-kirim yang
     // dinilai GAGAL.
     private fun kirimLangsung(appContext: Context, prefs: com.redeye.parentalmonitor.data.PreferencesManager, teks: String): com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung {
         return try {
@@ -201,10 +208,26 @@ class AdminReceiver : DeviceAdminReceiver() {
             if (token.isEmpty() || chatId.isEmpty()) return com.redeye.parentalmonitor.utils.TelegramSendPolicy.HasilKirimLangsung.GAGAL
             runBlocking {
                 withTimeoutOrNull(10_000L) {
-                    val response = TelegramClient.api.sendMessage(
-                        "https://api.telegram.org/bot${token}/sendMessage",
-                        TelegramMessage(chatId = chatId, text = teks, parseMode = "HTML")
-                    )
+                    // Audit 2299: IOException dari sendMessage
+                    // belum tentu berarti server belum memproses
+                    // POST (OkHttp: jaringan bisa gagal di tengah
+                    // tukar-menukar sesudah server menerima) —
+                    // hanya yang terbukti pra-kirim yang GAGAL,
+                    // sisanya TAK_PASTI agar pemanggil melabeli
+                    // salinan antrean. Hanya IOException yang
+                    // ditangkap di sini: CancellationException
+                    // dari habis waktu harus lolos ke
+                    // withTimeoutOrNull (null -> TAK_PASTI),
+                    // dan pengecualian lain tetap GAGAL lewat
+                    // catch-all luar seperti sebelumnya.
+                    val response = try {
+                        TelegramClient.api.sendMessage(
+                            "https://api.telegram.org/bot${token}/sendMessage",
+                            TelegramMessage(chatId = chatId, text = teks, parseMode = "HTML")
+                        )
+                    } catch (e: java.io.IOException) {
+                        return@withTimeoutOrNull com.redeye.parentalmonitor.utils.TelegramSendPolicy.klasifikasiGagalKirim(e)
+                    }
                     if (response.code() == 429) {
                         val retryAfter = try { com.redeye.parentalmonitor.utils.NetworkUtils.parseRetryAfter(response.errorBody()?.string()) } catch (_: Exception) { 5L }
                         com.redeye.parentalmonitor.utils.NetworkUtils.noteRateLimited(retryAfter)

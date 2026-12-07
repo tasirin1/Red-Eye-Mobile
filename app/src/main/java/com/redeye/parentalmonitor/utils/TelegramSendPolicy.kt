@@ -88,11 +88,46 @@ object TelegramSendPolicy {
     // POST sebelum pembatalan sampai — Bot API tak punya
     // idempotensi (#1231), jadi ulangan buta mengirim
     // duplikat. TAK_PASTI = tak ada respons yang terlihat
-    // dalam batas waktu; GAGAL = penolakan/putus yang
-    // terlihat (respons error, 429, pengecualian) sehingga
-    // server dipastikan belum mengirim.
+    // dalam batas waktu; GAGAL = penolakan yang terlihat
+    // (respons error, 429) atau kegagalan yang terbukti
+    // terjadi sebelum ada byte terkirim (Audit 2299:
+    // DNS/connect/handshake — lihat klasifikasiGagalKirim).
+    // Audit 2299 mengoreksi kalimat lama di sini yang
+    // mengklaim "pengecualian" membuktikan server belum
+    // mengirim: kontrak OkHttp `Call.execute()` menyatakan
+    // jaringan bisa gagal di tengah tukar-menukar sesudah
+    // server menerima, dan probe protokol membuktikan
+    // server bisa sudah memproses POST sementara klien
+    // hanya mendapat IOException (reset sesudah POST).
     enum class HasilKirimLangsung {
         TERKIRIM, GAGAL, TAK_PASTI
+    }
+
+    // Audit 2299: klasifikasi pengecualian dari satu
+    // percobaan `sendMessage` — hanya kegagalan yang
+    // terbukti terjadi SEBELUM ada byte terkirim yang
+    // dinilai GAGAL: DNS gagal (UnknownHostException),
+    // TCP connect gagal/ditolak (ConnectException), dan
+    // TLS handshake gagal (SSLHandshakeException). Semua
+    // IOException lain (putus saat tulis/baca, timeout
+    // baca, EOF) adalah TAK_PASTI: POST mungkin sudah
+    // diproses server, jadi pemanggil wajib melabeli
+    // salinan antrean (pola #2283/#1671), bukan
+    // mengantre buta. Batas jujur: SocketTimeoutException
+    // saat connect tak bisa dibedakan dari timeout baca
+    // tanpa mengendus pesan, jadi arah gagal aman memilih
+    // TAK_PASTI — sama seperti cabang habis waktu #2283
+    // yang juga buta fase. Bukan IOException (mis.
+    // kesalahan pemrograman/konverter) tetap GAGAL:
+    // permintaan tak pernah dicoba ke jaringan.
+    fun klasifikasiGagalKirim(e: Exception): HasilKirimLangsung {
+        return when (e) {
+            is java.net.UnknownHostException,
+            is java.net.ConnectException,
+            is javax.net.ssl.SSLHandshakeException -> HasilKirimLangsung.GAGAL
+            is java.io.IOException -> HasilKirimLangsung.TAK_PASTI
+            else -> HasilKirimLangsung.GAGAL
+        }
     }
 
     // Audit 2283: label kiriman ulang tak-pasti (pola
