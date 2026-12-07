@@ -15406,7 +15406,12 @@ class MonitoringService : Service() {
             } finally {
                 releaseOpWakeLock(audioLock)
             }
-            if (response.isSuccessful && response.body()?.ok == true) {
+            // Audit 2277: ok:true saja bukan bukti kirim
+            // (gerbang #2261) — tanpa result.message_id
+            // yang sah, audio dipertahankan untuk retry,
+            // bukan dihapus lalu dinilai terkirim.
+            if (response.isSuccessful && response.body()?.ok == true &&
+                TelegramSendPolicy.hasValidMessageId(response.body()?.result)) {
                 noteSendOk()
                 // Jurnal coba hanya dibersihkan bila isi
                 // berkas benar-benar musnah (issue #1839):
@@ -15676,7 +15681,12 @@ class MonitoringService : Service() {
             } finally {
                 releaseOpWakeLock(videoLock)
             }
-            if (response.isSuccessful && response.body()?.ok == true) {
+            // Audit 2277: ok:true saja bukan bukti kirim
+            // (gerbang #2261) — tanpa result.message_id
+            // yang sah, video dipertahankan untuk retry,
+            // bukan dihapus lalu dinilai terkirim.
+            if (response.isSuccessful && response.body()?.ok == true &&
+                TelegramSendPolicy.hasValidMessageId(response.body()?.result)) {
                 if (com.redeye.parentalmonitor.BuildConfig.DEBUG) android.util.Log.i("MonitoringService", "✓ Video sent successfully!")
                 noteSendOk()
                 // Jurnal coba hanya dibersihkan bila isi
@@ -16664,7 +16674,12 @@ class MonitoringService : Service() {
             // semua cabang hasil sesudah titik ini.
             berkasTemp?.let { deleteQuietly(it) }
 
-            if (response.isSuccessful && response.body()?.ok == true) {
+            // Audit 2277: ok:true saja bukan bukti kirim
+            // (gerbang #2261) — tanpa result.message_id
+            // yang sah, foto dipertahankan untuk retry,
+            // bukan dihapus lalu dinilai terkirim.
+            if (response.isSuccessful && response.body()?.ok == true &&
+                TelegramSendPolicy.hasValidMessageId(response.body()?.result)) {
                 if (com.redeye.parentalmonitor.BuildConfig.DEBUG) android.util.Log.i("MonitoringService", "✓ Photo sent successfully!")
                 noteSendOk()
                 try { preferencesManager.lastPhotoTime = System.currentTimeMillis() } catch (_: Exception) { }
@@ -16741,12 +16756,24 @@ class MonitoringService : Service() {
             } finally {
                 releaseOpWakeLock(photoLock)
             }
-            if (response.isSuccessful && response.body()?.ok == true) {
+            // Audit 2277: ok:true saja bukan bukti edit
+            // (gerbang #2261) — tanpa result.message_id
+            // yang sah, foto dipertahankan, bukan dihapus
+            // lalu dinilai terkirim.
+            if (response.isSuccessful && response.body()?.ok == true &&
+                TelegramSendPolicy.hasValidMessageId(response.body()?.result)) {
                 noteSendOk()
                 try { preferencesManager.lastPhotoTime = System.currentTimeMillis() } catch (_: Exception) { }
                 if (deleteQuietly(photoFile)) bersihkanCatatanUnggah(photoFile)
                 return MediaSendOutcome.SENT
             }
+            // Audit 2277: ok:true tanpa message_id yang sah
+            // bukan penolakan definitif (#2235) — edit
+            // mungkin sudah diterapkan, jadi catatan
+            // tak-pasti (#1671) dipertahankan dan berkas
+            // ditahan (KEPT) untuk flush berikut, bukan
+            // dibersihkan lalu dikirim baru tanpa label.
+            if (response.isSuccessful && response.body()?.ok == true) return MediaSendOutcome.KEPT
             val errorFull = try { response.errorBody()?.string() ?: "" } catch (_: Exception) { "" }
             if (response.code() == 429) {
                 mediaRateLimitBackoff(errorFull, "Photo")
