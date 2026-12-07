@@ -3818,21 +3818,32 @@ class MonitoringService : Service() {
                                             pairGlobalLastWall.set(System.currentTimeMillis())
                                             persistPairBudget()
                                             if (gagalPair >= PAIR_GLOBAL_MAX_FAILS) {
-                                                pairGlobalFails.set(0)
-                                                // Persist ULANG sesudah penolan
-                                                // (issue #2246, pola #1295):
-                                                // persist di atas menulis nilai
-                                                // pra-lockout (>= ambang); tanpa
-                                                // ini nilai basi itu dipulihkan
-                                                // di setiap restart dan satu
-                                                // tebakan salah langsung mengunci
-                                                // lagi, padahal anggaran harus
-                                                // mulai dari nol sesudah lockout
-                                                // berjalan.
-                                                persistPairBudget()
+                                                // Kunci persisten ditulis SEBELUM anggaran
+                                                // direset (issue #2274): urutan lama
+                                                // mem-persist g=0 dulu, baru menulis kunci
+                                                // — mati proses / gagal tulis di celah itu
+                                                // menghilangkan kunci 1 jam sedangkan
+                                                // anggaran sudah 0, sehingga restart
+                                                // memberi 10 tebakan segar. setPairGlobalLockout
+                                                // menelan gagal di dalamnya, jadi tulis
+                                                // diverifikasi lewat baca-balik: anggaran
+                                                // hanya direset bila kunci benar-benar
+                                                // tertulis (persist-ulang sesudah penolan,
+                                                // issue #2246 pola #1295, tetap terjaga);
+                                                // bila tidak, anggaran tetap >= ambang
+                                                // sehingga tebakan salah berikut mencoba
+                                                // mengunci lagi.
                                                 val awalKunciPair = android.os.SystemClock.elapsedRealtime()
+                                                val kunciPairSampai = System.currentTimeMillis() + PAIR_LOCK_MS
                                                 pairGlobalLockoutUntil.set(awalKunciPair + PAIR_LOCK_MS)
-                                                try { preferencesManager.setPairGlobalLockout(System.currentTimeMillis() + PAIR_LOCK_MS, awalKunciPair) } catch (_: Exception) { }
+                                                try { preferencesManager.setPairGlobalLockout(kunciPairSampai, awalKunciPair) } catch (_: Exception) { }
+                                                val kunciPairTertulis = try { preferencesManager.pairGlobalLockoutUntil } catch (_: Exception) { 0L }
+                                                if (kunciPairTertulis == kunciPairSampai) {
+                                                    pairGlobalFails.set(0)
+                                                    persistPairBudget()
+                                                } else {
+                                                    android.util.Log.e("MonitoringService", "Pair lockout persist failed, keeping fail budget so next wrong guess re-locks")
+                                                }
                                             }
                                         } catch (_: Exception) {
                                         }
