@@ -2901,19 +2901,37 @@ class MonitoringService : Service() {
             loginGlobalLastWall.set(System.currentTimeMillis())
             persistLoginBudget()
             if (globalFails >= LOGIN_GLOBAL_MAX_FAILS) {
-                loginGlobalFails.set(0)
-                // Persist ULANG sesudah penolan (issue #1295):
-                // persist di atas menulis nilai pra-lockout
-                // (>= ambang); tanpa ini nilai basi itu
-                // dipulihkan di setiap restart dan satu PIN
-                // salah langsung mengunci global lagi, padahal
-                // anggaran seharusnya mulai dari nol sesudah
-                // lockout berjalan.
-                persistLoginBudget()
+                // Kunci persisten ditulis SEBELUM anggaran
+                // direset (issue #2275, pola #2274): urutan lama
+                // mem-persist g=0 dulu, baru menulis kunci —
+                // mati proses / gagal tulis di celah itu
+                // menghilangkan kunci 10 menit sedangkan
+                // anggaran sudah 0, sehingga restart memberi
+                // 50 tebakan segar. setLoginGlobalLockout
+                // menelan gagal di dalamnya, jadi tulis
+                // diverifikasi lewat baca-balik: anggaran
+                // hanya direset bila kunci benar-benar
+                // tertulis (persist-ulang sesudah penolan,
+                // issue #1295, tetap terjaga); bila tidak,
+                // anggaran tetap >= ambang sehingga PIN salah
+                // berikut mencoba mengunci lagi.
+                val kunciLoginSampai = System.currentTimeMillis() + LOGIN_GLOBAL_LOCK_MS
                 loginGlobalLockoutUntil.set(now + LOGIN_GLOBAL_LOCK_MS)
-                try {
-                    preferencesManager.setLoginGlobalLockout(System.currentTimeMillis() + LOGIN_GLOBAL_LOCK_MS, now)
-                } catch (_: Exception) { }
+                try { preferencesManager.setLoginGlobalLockout(kunciLoginSampai, now) } catch (_: Exception) { }
+                val kunciLoginTertulis = try { preferencesManager.loginGlobalLockoutUntil } catch (_: Exception) { 0L }
+                if (kunciLoginTertulis == kunciLoginSampai) {
+                    loginGlobalFails.set(0)
+                    // Persist ULANG sesudah penolan (issue #1295):
+                    // persist di atas menulis nilai pra-lockout
+                    // (>= ambang); tanpa ini nilai basi itu
+                    // dipulihkan di setiap restart dan satu PIN
+                    // salah langsung mengunci global lagi, padahal
+                    // anggaran seharusnya mulai dari nol sesudah
+                    // lockout berjalan.
+                    persistLoginBudget()
+                } else {
+                    android.util.Log.e("MonitoringService", "Login lockout persist failed, keeping fail budget so next wrong guess re-locks")
+                }
                 audit("login pin terkunci global", "private")
                 tundaKirim(senderId, "\u23F3 Terlalu banyak PIN salah. Login dikunci sementara.")
                 return true
