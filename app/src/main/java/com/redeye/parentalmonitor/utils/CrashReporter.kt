@@ -365,7 +365,10 @@ object CrashReporter {
                 val rest = if (cut < report.length) report.substring(cut) else ""
                 val url = "https://api.telegram.org/bot$token/sendMessage"
                 val response = TelegramClient.api.sendMessage(url, TelegramMessage(chatId = chatId, text = fitted, parseMode = "HTML"))
-                if (response.isSuccessful && response.body()?.ok == true) {
+                // Audit 2264: ok:true saja bukan bukti kirim — wajib ada
+                // result.message_id sah (gerbang #2261); tanpa itu
+                // laporan dipertahankan (gagal sementara), bukan dihapus.
+                if (response.isSuccessful && response.body()?.ok == true && TelegramSendPolicy.hasValidMessageId(response.body()?.result)) {
                     if (rest.isBlank()) {
                         keepRemainder(file, raw, "", 0L)
                     } else {
@@ -406,7 +409,10 @@ object CrashReporter {
                         val delivered: Boolean = try {
                             val plain = Html.unescape(fitted)
                             val plainResp = TelegramClient.api.sendMessage(url, TelegramMessage(chatId = chatId, text = plain, parseMode = null))
-                            if (plainResp.isSuccessful && plainResp.body()?.ok == true) {
+                            // Audit 2264: jalur kirim-ulang plaintext memakai
+                            // gerbang message_id yang sama — tanpa itu laporan
+                            // dipertahankan, bukan dihapus.
+                            if (plainResp.isSuccessful && plainResp.body()?.ok == true && TelegramSendPolicy.hasValidMessageId(plainResp.body()?.result)) {
                                 true
                             } else if (plainResp.code() == 429) {
                                 try {
