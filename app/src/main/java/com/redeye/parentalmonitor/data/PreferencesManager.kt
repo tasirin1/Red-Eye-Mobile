@@ -3412,7 +3412,22 @@ class PreferencesManager(context: Context) {
         return try {
             synchronized(credentialLock) {
                 if (chatId != expectedChatId) return@synchronized false
+                // Audit 2268: adopsi migrasi membatalkan catatan
+                // restore tertahan dalam commit yang sama — sama
+                // seperti adoptOwnerChatSync (Audit 2255) dan
+                // saveCredentials (issue #1600). Tanpa ini restore
+                // yang sudah dikonfirmasi membawa chat lama dan
+                // bila diterapkan sesudah migrasi ia menimpa chat
+                // hasil migrasi dengan chat yang sudah mati.
+                // Epoch TIDAK dinaikkan di sini: rantai terapkan
+                // (pemeriksa startup) hanya membaca catatan
+                // persisten, dan epoch dalam-memori hanya bisa
+                // naik dari MonitoringService — pemanggil jalur
+                // ini (layanan, worker, CrashReporter) tak
+                // menjangkaunya.
                 val editor = sharedPreferences.edit().putString(KEY_CHAT_ID, newChatId)
+                    .putString(KEY_RESTORE_CONFIRMED_JSON, "")
+                    .putLong(KEY_RESTORE_CONFIRMED_DEADLINE, 0L)
                 if (newChatId != chatId) bumpCredentialGeneration(editor)
                 editor.commit()
             }
