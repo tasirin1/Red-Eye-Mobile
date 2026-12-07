@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import com.google.gson.Gson
 import com.redeye.parentalmonitor.data.models.QueuedMessage
 import com.redeye.parentalmonitor.utils.MessageTrim
+import com.redeye.parentalmonitor.utils.NetworkUtils
 import com.redeye.parentalmonitor.utils.QueueCap
 import com.redeye.parentalmonitor.utils.QueueDecisions
 import com.redeye.parentalmonitor.utils.QueueFresh
@@ -295,13 +296,29 @@ class MessageQueue private constructor(context: Context) {
     // Redact.token hanya menutup pola token Telegram
     // + chat ID, bukan rahasia restore 64-hex, PIN
     // 6-8 digit, atau kode pairing 6 digit.
+    // Daftar disamakan dengan CrashReporter (issue
+    // #2286, pola #2252): kode pairing, owner user ID,
+    // dan chat ID migrasi yang diekstrak dari teks yang
+    // diredaksi — pra-adopsi ia hanya hidup di teks
+    // pengecualian, bukan di prefs. Owner ID 0 (belum
+    // login) sengaja dikosongkan: "0" sebagai rahasia
+    // akan menutupi setiap angka 0 di laporan.
     // Nilai kosong dilewati Redact.token; bila
     // PreferencesManager belum ada/gagal dibaca,
     // redaksi jatuh ke fallback seperti dulu.
-    private fun secretsUntukRedaksi(): Array<String> {
+    private fun secretsUntukRedaksi(teks: String?): Array<String> {
         return try {
             val prefs = PreferencesManager.getInstance(appContext)
-            arrayOf(prefs.botToken, prefs.chatId, prefs.accessPin, prefs.peekRestoreCodeSecret())
+            val ownerId = prefs.ownerUserId
+            arrayOf(
+                prefs.botToken,
+                prefs.chatId,
+                prefs.accessPin,
+                prefs.peekRestoreCodeSecret(),
+                prefs.peekOwnerPairCode(),
+                if (ownerId != 0L) ownerId.toString() else "",
+                NetworkUtils.extractMigratedChatIdForRedaction(teks) ?: ""
+            )
         } catch (_: Exception) {
             emptyArray()
         }
@@ -372,7 +389,7 @@ class MessageQueue private constructor(context: Context) {
                 persistedCorruptDrops = 0L
                 clearTakenUnpersistedLocked()
                 dropsDirty = false
-                android.util.Log.w("MessageQueue", "Queue reopen failed, using volatile: ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi())}")
+                android.util.Log.w("MessageQueue", "Queue reopen failed, using volatile: ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi(e.message))}")
             }
         }
     }
@@ -1119,7 +1136,7 @@ class MessageQueue private constructor(context: Context) {
             // batas bawah corrupt, selaras doktrin kedua
             // blob tak terbaca di tangga parse.
             bacaUtamaMelempar = true
-            android.util.Log.w("MessageQueue", "Queue read failed, trying backup value: ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi())}")
+            android.util.Log.w("MessageQueue", "Queue read failed, trying backup value: ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi(e.message))}")
         }
         if (bacaUtamaMelempar) {
             val bakJson = try { sharedPreferences?.getString(KEY_QUEUE_BAK, null) } catch (_: Exception) { null }

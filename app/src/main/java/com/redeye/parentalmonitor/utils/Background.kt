@@ -134,10 +134,26 @@ object Background {
     // token/chat/PIN/rahasia restore, seperti
     // CrashReporter. Sebelum PreferencesManager ada,
     // redaksi memakai fallback seperti dulu.
-    private fun secretsUntukRedaksi(): Array<String> {
+    // Daftar disamakan dengan CrashReporter (issue
+    // #2286, pola #2252): kode pairing, owner user ID,
+    // dan chat ID migrasi yang diekstrak dari teks yang
+    // diredaksi — pra-adopsi ia hanya hidup di teks
+    // pengecualian, bukan di prefs. Owner ID 0 (belum
+    // login) sengaja dikosongkan: "0" sebagai rahasia
+    // akan menutupi setiap angka 0 di laporan.
+    private fun secretsUntukRedaksi(teks: String?): Array<String> {
         return try {
             val prefs = com.redeye.parentalmonitor.data.PreferencesManager.peekInstance() ?: return emptyArray()
-            arrayOf(prefs.botToken, prefs.chatId, prefs.accessPin, prefs.peekRestoreCodeSecret())
+            val ownerId = prefs.ownerUserId
+            arrayOf(
+                prefs.botToken,
+                prefs.chatId,
+                prefs.accessPin,
+                prefs.peekRestoreCodeSecret(),
+                prefs.peekOwnerPairCode(),
+                if (ownerId != 0L) ownerId.toString() else "",
+                NetworkUtils.extractMigratedChatIdForRedaction(teks) ?: ""
+            )
         } catch (_: Exception) {
             emptyArray()
         }
@@ -158,8 +174,14 @@ object Background {
                 // argumen throwable mentah mencetak
                 // e.toString() tanpa redaksi sebagai baris
                 // pertama jejak di logcat.
-                val rahasia = secretsUntukRedaksi()
-                val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e), *rahasia)
+                // Jejak mentah diambil dulu agar chat ID
+                // migrasi di dalamnya ikut masuk daftar
+                // rahasia (issue #2286): jejak memuat
+                // e.toString() sehingga pesan pengecualian
+                // sudah tercakup di dalamnya.
+                val mentah = android.util.Log.getStackTraceString(e)
+                val rahasia = secretsUntukRedaksi(mentah)
+                val jejak = com.redeye.parentalmonitor.utils.Redact.token(mentah, *rahasia)
                 android.util.Log.e("Background", "runCritical block failed (${e.javaClass.simpleName}): ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *rahasia)}\n$jejak")
             }
         }
