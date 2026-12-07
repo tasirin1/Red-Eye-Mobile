@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Hapus pesan PIN restore saat gerbang PIN terkunci kini diperiksa hasilnya dan diperingatkan hapus manual bila gagal, sama seperti jalur PIN normal di bawahnya (pola #2140): sebelumnya hasil `deleteIncomingMessage` di cabang terkunci `handleRestorePin()` dibuang, sehingga PIN backup tetap terlihat di riwayat chat tanpa pemilik tahu; peredam tetap berlaku — PIN saja tanpa berkas `.redeyebak` (berkasnya sudah dihapus di situs `:6017`) tidak bisa mendekripsi (#2272).
+
 - Tangkap layar tidak lagi dikumpulkan pra-login: `captureAndSendScreenshot()` kini menolak bila owner belum login, sama seperti foto di `photoPreconditions` (Audit 2245) — sebelumnya izin MediaProjection yang diberi pemegang HP di Setup langsung mengambil layar sesudah logout, berkasnya KEPT lalu terkirim ke siapa pun yang login berikut; jalur perintah `/screenshot` dan tombol refoto tidak berubah karena sudah digerbang owner di dispatch (#2269).
 
 - Notifikasi tidak lagi dikumpulkan pra-login: `emitPost()` kini kembali tanpa meneruskan/mengantrekan bila owner belum login, sama seperti teks/SMS yang DROPPED pra-login (Audit 2245) — sebelumnya notifikasi yang masuk sesudah logout terantre (cabang `forwardLocked` #675 + penyaring spam) lalu terkirim sekaligus ke siapa pun yang login berikut; satu gerbang di `emitPost` menutup jalur normal dan jalur luapan prioritas sekaligus, sementara flush batch yang sudah dikumpulkan saat login dan notifikasi saat luring (login, tanpa jaringan) tetap jalan (#2270).

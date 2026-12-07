@@ -6036,7 +6036,12 @@ class MonitoringService : Service() {
     ) {
         val token = try { preferencesManager.botToken } catch (_: Exception) { "" }
         if (com.redeye.parentalmonitor.utils.RestorePinGate.locked(try { preferencesManager.restorePinLockoutUntil } catch (_: Exception) { 0L }, System.currentTimeMillis(), try { preferencesManager.restorePinLockoutElapsedStart } catch (_: Exception) { 0L }, android.os.SystemClock.elapsedRealtime())) {
-            try { deleteIncomingMessage(chatId, message.messageId, token) } catch (_: Exception) { }
+            // Hasil hapus diperiksa seperti jalur PIN normal di bawah
+            // (issue #2272, pola #2140): dulu nilai kembali dibuang,
+            // sehingga PIN tertinggal di chat tanpa peringatan bila
+            // penghapusan gagal.
+            val pinTerkunciTerhapus = try { deleteIncomingMessage(chatId, message.messageId, token) } catch (_: Exception) { false }
+            if (!pinTerkunciTerhapus) sendToTelegram("⚠️ Pesan PIN tidak bisa dihapus otomatis dari chat — hapus manual pesan PIN barusan demi keamanan.")
             pendingRestore = null
             sendToTelegram("⏳ PIN backup dikunci sementara karena terlalu banyak PIN salah. Coba lagi 15 menit.")
             return
