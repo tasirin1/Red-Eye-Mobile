@@ -12,6 +12,31 @@ object Redact {
     // dibiarkan agar log tetap bisa didiagnosis.
     private val CHAT_ID_FALLBACK = Regex("-100[0-9]{9,10}(?![0-9])|(?<![0-9])[0-9]{9,10}(?![0-9])")
     private val LINE_SPLIT = Regex("(?<=[A-Za-z0-9_:-])\r?\n(?=[A-Za-z0-9_:-])")
+    // PIN plaintext berlabel (issue #2287): accessPin tersimpan
+    // sejak #2248 berupa hash PBKDF2, jadi replace literal
+    // tak pernah cocok dengan PIN plaintext 6-12 digit — PIN
+    // yang digemakan pesan (mis. JSON restore "accessPin":
+    // "123456" dari cadangan lama, atau "PIN 123456") tak
+    // punya jalur redaksi. Hash sendiri tetap diserahkan
+    // sebagai rahasia dan menutup literal hash; pola ini
+    // menutup bentuk berlabelnya. Deret tanpa label sengaja
+    // TIDAK ditutup (doktrin #1190: epoch detik, update_id).
+    // Batas kata mengecualikan "mapping"/"pinDropped".
+    private val PIN_BERLABEL = Regex("(?i)(?<![A-Za-z])(accessPin|pin)(?![A-Za-z])[^0-9A-Za-z]{0,4}[0-9]+(?![0-9])")
+
+    // Audit 2287: hanya deret 6-12 digit (panjang PIN sah,
+    // AccessPin.MIN/MAX_LENGTH) yang ditopeng; deret lebih
+    // pendek/panjang sesudah label dibiarkan utuh.
+    private fun samarkanPinBerlabel(teks: String): String {
+        return PIN_BERLABEL.replace(teks) { cocok ->
+            val utuh = cocok.value
+            val awalDigit = utuh.indexOfFirst { it.isDigit() }
+            if (awalDigit < 0) utuh else {
+                val digit = utuh.substring(awalDigit)
+                if (digit.length in 6..12) utuh.substring(0, awalDigit) + "***" else utuh
+            }
+        }
+    }
 
     fun token(value: String?, vararg secrets: String): String {
         val src: String = value ?: ""
@@ -27,6 +52,9 @@ object Redact {
             if (secret.isEmpty()) continue
             out = if (secret.length < 10 && secret.all { it.isDigit() }) replaceDigitBounded(out, secret) else out.replace(secret, "***")
         }
+        // Audit 2287: PIN plaintext berlabel ditopeng di sini
+        // agar ikut terbawa lintasan tanpa ':' di bawah.
+        out = samarkanPinBerlabel(out)
         if (!out.contains(':') && !out.contains("%3a", ignoreCase = true)) return if (samarkanBentukChat) out.replace(CHAT_ID_FALLBACK, "***") else out
         val direct = out.replace(TOKEN_FALLBACK, "***")
         // Token terbelah baris: satukan baris di antara karakter token lalu
@@ -35,7 +63,17 @@ object Redact {
         // (issue #724). Teks hanya diubah bila pola token benar-benar cocok.
         val joined = direct.replace(LINE_SPLIT, "")
         val rejoined = joined.replace(TOKEN_FALLBACK, "***")
-        val hasil = if (rejoined != joined) rejoined else direct
+        // Audit 2287: diterapkan lagi sesudah penyatuan baris —
+        // PIN yang terbelah baris ("PIN 123\n456") baru utuh
+        // di sini, jadi lintasan pertama di atas tak melihatnya.
+        // Bentuk gabungan hanya dipakai bila di sana memang ada
+        // PIN berlabel; bila tidak, teks asli (direct) yang
+        // dipakai agar baris-baris jinak tak ikut tersambung
+        // (pola #724 di atas).
+        val hasil = if (rejoined != joined) samarkanPinBerlabel(rejoined) else {
+            val gabungPin = samarkanPinBerlabel(joined)
+            if (gabungPin != joined) gabungPin else direct
+        }
         // Fallback chat ID diterapkan PALING AKHIR (perbaikan
         // urutan): menerapkannya sebelum pola token membuat
         // kepala digit token tertutup lebih dulu sehingga pola

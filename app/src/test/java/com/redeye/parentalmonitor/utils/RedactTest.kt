@@ -81,6 +81,43 @@ class RedactTest {
     }
 
     @Test
+    fun pinPlaintextBerlabelDitopengWalauRahasiaBerupaHash() {
+        // #2287: accessPin tersimpan berupa hash PBKDF2 sejak
+        // #2248 — replace literal tak pernah cocok dengan PIN
+        // plaintext, jadi PIN berlabel ditopeng lewat bentuknya
+        // (samarkanPinBerlabel di Redact.token).
+        val hashPin = "pbkdf2\$100000\$" + "ab".repeat(16) + "\$" + "cd".repeat(32)
+        // Bentuk gema paling nyata: JSON restore dari cadangan
+        // lama membawa PIN plaintext (SettingsBackup menerima
+        // isValid selain isHashed).
+        assertEquals("{\"accessPin\":\"***\"}", Redact.token("{\"accessPin\":\"123456\"}", hashPin))
+        assertEquals("{\"accessPin\": \"***\"}", Redact.token("{\"accessPin\": \"123456\"}", hashPin))
+        assertEquals("PIN *** salah", Redact.token("PIN 123456 salah", hashPin))
+        // Tanpa rahasia apa pun, label yang sama tetap ditopeng.
+        assertEquals("PIN *** salah", Redact.token("PIN 123456 salah"))
+        // PIN terbelah baris: baru utuh sesudah penyatuan.
+        assertEquals("err: PIN ***", Redact.token("err: PIN 123\n456", hashPin))
+        // Hash literal sendiri tetap tertutup seperti dulu.
+        assertEquals("{\"accessPin\":\"***\"}", Redact.token("{\"accessPin\":\"$hashPin\"}", hashPin))
+    }
+
+    @Test
+    fun pinBerlabelBatasDanBukanLabelTetapUtuh() {
+        // #2287: hanya label PIN + deret 6-12 digit yang
+        // ditopeng; deret tanpa label (doktrin #1190) dan kata
+        // yang mengandung "pin" tetap utuh untuk diagnosis.
+        val hashPin = "pbkdf2\$100000\$" + "ab".repeat(16) + "\$" + "cd".repeat(32)
+        assertEquals("epoch 1730000000 ok", Redact.token("epoch 1730000000 ok", hashPin))
+        assertEquals("kode 12345678 ok", Redact.token("kode 12345678 ok", hashPin))
+        assertEquals("mapping 123456 ok", Redact.token("mapping 123456 ok", hashPin))
+        assertEquals("PIN salah 3 kali", Redact.token("PIN salah 3 kali", hashPin))
+        assertEquals("PIN 12345 ok", Redact.token("PIN 12345 ok", hashPin))
+        assertEquals("PIN 1234567890123 ok", Redact.token("PIN 1234567890123 ok", hashPin))
+        assertEquals("{\"pinDropped\":false}", Redact.token("{\"pinDropped\":false}", hashPin))
+        assertEquals("AccessPin.verify ok", Redact.token("AccessPin.verify ok", hashPin))
+    }
+
+    @Test
     fun jejakPengecualianBertokenDitopeng() {
         // #2285: baris pertama jejak pengecualian adalah
         // e.toString() — pesan mentah — jadi Redact.token
