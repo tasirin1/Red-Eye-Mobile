@@ -243,6 +243,26 @@ object Liveness {
         }
     }
 
+    // Audit 2300: gerbang pra-login jalur laporan
+    // resurrection — keputusan murni di
+    // OwnerAccess.awaitingLoginNoCache (diuji di
+    // OwnerAccessTest, #2279), salinan pola
+    // ShutdownReceiver/AdminReceiver/PackageChangeReceiver:
+    // PIN aktif tanpa owner berarti owner belum /login.
+    // Gagal baca mengembalikan false — antrean yang
+    // sempat ditulis ditahan worker sampai login
+    // berikut, jadi ini lapis penutup titik kumpul,
+    // bukan satu-satunya.
+    private fun awaitingLogin(manager: PreferencesManager): Boolean {
+        return try {
+            OwnerAccess.awaitingLoginNoCache(
+                manager.ownerUserId, manager.accessPin.isNotEmpty()
+            )
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     fun noteServiceStart(context: Context, manager: PreferencesManager) {
         try {
             val nowElapsed = SystemClock.elapsedRealtime()
@@ -256,7 +276,14 @@ object Liveness {
                     val unreported = try { manager.incrementLivenessKills() } catch (_: Exception) { 0 }
                     val lastReport = try { manager.livenessReportAt } catch (_: Exception) { 0L }
                     val significant = downMs >= STALE_GAP_MS || unreported >= KILLS_PER_REPORT
-                    if (significant && reportDue(lastReport, nowWall)) {
+                    // Audit 2300: jangan antre laporan
+                    // resurrection pra-login — sesudah /logout,
+                    // laporan kematian-layanan ini terantre lalu
+                    // dilepas worker ke siapa pun yang login
+                    // berikut (pola #2270/#2281, drop di titik
+                    // kumpul); markAlive di akhir tetap jalan,
+                    // dan laporan saat login tak berubah.
+                    if (significant && reportDue(lastReport, nowWall) && !awaitingLogin(manager)) {
                         val reportPrevWall = prevWall
                         val reportDownMs = downMs
                         val reportUnreported = unreported

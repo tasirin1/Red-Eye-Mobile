@@ -142,9 +142,24 @@ class InstantEventReceiver : BroadcastReceiver() {
             // tertolak) agar layanan yang mati tetap dibangunkan
             // untuk memeriksa data terbaru; worker-nya sendiri
             // yang menilai apakah layanan memang harus jalan.
-            try {
-                com.redeye.parentalmonitor.utils.MessageScheduler.scheduleBootRestart(appContext)
+            // Audit 2300: jaring ini tak boleh menghidupkan
+            // layanan pra-login — gerbang #2282 di tugas
+            // executor tak pernah jalan bila executor penuh,
+            // jadi jadwalkan BootRestart hanya bila owner
+            // sudah login; gagal baca = jadwalkan seperti
+            // dulu, worker kini menggerbang sendiri (#2300)
+            // sebelum menghidupkan layanan.
+            val praLogin = try {
+                PreferencesManager.refreshInstance(appContext)
+                awaitingOwnerLogin(PreferencesManager.getInstance(appContext))
             } catch (_: Exception) {
+                false
+            }
+            if (!praLogin) {
+                try {
+                    com.redeye.parentalmonitor.utils.MessageScheduler.scheduleBootRestart(appContext)
+                } catch (_: Exception) {
+                }
             }
             try { pending?.finish() } catch (_: Exception) {
             }

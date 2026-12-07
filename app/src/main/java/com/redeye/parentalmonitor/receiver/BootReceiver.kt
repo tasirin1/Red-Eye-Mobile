@@ -384,7 +384,17 @@ class BootReceiver : BroadcastReceiver() {
                 if (!a11yOn) {
                     val meta = context.getSharedPreferences(PreferencesManager.BOOT_META_PREFS_NAME, android.content.Context.MODE_PRIVATE)
                     val lastShotNotice = capSebidangBoot(meta, "shot_notice_elapsed", "shot_notice_boot", bootKini)
-                    if (lastShotNotice == 0L || nowBoot < lastShotNotice || nowBoot - lastShotNotice >= 3_600_000L) {
+                    // Audit 2300: jangan antre pemberitahuan
+                    // izin-tangkap-layar pra-login — sesudah
+                    // /logout, pemberitahuan ini terantre lalu
+                    // dilepas worker ke siapa pun yang login
+                    // berikut (pola #2270/#2281, drop di titik
+                    // kumpul). Cap ikut digerbang agar
+                    // pemberitahuan tak termakan sia-sia
+                    // pra-login; saat login tak berubah.
+                    if (!awaitingOwnerLogin(preferencesManager) &&
+                        (lastShotNotice == 0L || nowBoot < lastShotNotice || nowBoot - lastShotNotice >= 3_600_000L)
+                    ) {
                         meta.edit().putLong("shot_notice_elapsed", nowBoot).putLong("shot_notice_boot", bootKini).apply()
                         val teksShot = if (intentAction == Intent.ACTION_MY_PACKAGE_REPLACED) {
                             "\uD83D\uDD01 Aplikasi baru diperbarui. Izin tangkap layar dari sistem hangus (aturan Android). Kirim /screenshot lalu tekan tombol \"\uD83D\uDDA5\uFE0F Beri izin sekali\" \u2014 atau aktifkan jalur Aksesibilitas di Setup agar tak perlu izin lagi walau restart."
@@ -416,7 +426,13 @@ class BootReceiver : BroadcastReceiver() {
             try {
                 val meta = context.getSharedPreferences(PreferencesManager.BOOT_META_PREFS_NAME, android.content.Context.MODE_PRIVATE)
                 val lastNotice = capSebidangBoot(meta, "reboot_notice_elapsed", "reboot_notice_boot", bootKini)
-                if (lastNotice == 0L || nowBoot < lastNotice || nowBoot - lastNotice >= 3_600_000L) {
+                // Audit 2300: seperti pemberitahuan
+                // izin-tangkap-layar di atas — jangan antre
+                // "Monitoring coba jalan lagi" pra-login;
+                // cap ikut digerbang, saat login tak berubah.
+                if (!awaitingOwnerLogin(preferencesManager) &&
+                    (lastNotice == 0L || nowBoot < lastNotice || nowBoot - lastNotice >= 3_600_000L)
+                ) {
                     meta.edit().putLong("reboot_notice_elapsed", nowBoot).putLong("reboot_notice_boot", bootKini).apply()
                     // Audit 2239: nilai kembali addMessage
                     // dulu diabaikan — bila persist antrean
@@ -443,6 +459,26 @@ class BootReceiver : BroadcastReceiver() {
             true
         } catch (e: Exception) {
             android.util.Log.w("BootReceiver", "Service start blocked after reboot, will retry via worker", e)
+            false
+        }
+    }
+
+    // Audit 2300: gerbang pra-login jalur pemberitahuan
+    // boot — keputusan murni di
+    // OwnerAccess.awaitingLoginNoCache (diuji di
+    // OwnerAccessTest, #2279), salinan pola
+    // ShutdownReceiver/AdminReceiver/PackageChangeReceiver:
+    // PIN aktif tanpa owner berarti owner belum /login.
+    // Gagal baca mengembalikan false — antrean yang
+    // sempat ditulis ditahan worker sampai login
+    // berikut, jadi ini lapis penutup titik kumpul,
+    // bukan satu-satunya.
+    private fun awaitingOwnerLogin(prefs: PreferencesManager): Boolean {
+        return try {
+            com.redeye.parentalmonitor.utils.OwnerAccess.awaitingLoginNoCache(
+                prefs.ownerUserId, prefs.accessPin.isNotEmpty()
+            )
+        } catch (_: Exception) {
             false
         }
     }

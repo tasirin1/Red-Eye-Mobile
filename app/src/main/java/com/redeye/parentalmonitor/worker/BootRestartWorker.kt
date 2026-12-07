@@ -211,6 +211,15 @@ class BootRestartWorker(
             android.util.Log.w("BootRestartWorker", "setForeground gagal: ${e.message}")
         }
         MessageScheduler.scheduleWatchdog(appContext)
+        // Audit 2300: jangan hidupkan layanan pra-login —
+        // sesudah /logout, worker ini membangunkan layanan
+        // (dan rantai pengumpulnya) tanpa owner; watchdog
+        // periodik (KEEP) sudah dipasang di atas, jadi tick
+        // berikut sesudah /login menghidupkan layanan
+        // seperti biasa. Gerbang murni di
+        // OwnerAccess.awaitingLoginNoCache (diuji di
+        // OwnerAccessTest, #2279).
+        if (awaitingOwnerLogin(prefs)) return Result.success()
         if (!MonitoringService.tryClaimServiceStart()) {
             // Penghidup lain baru saja mengklaim start
             // (issue #1683): anggap layanan sedang bangkit.
@@ -307,6 +316,25 @@ class BootRestartWorker(
             } catch (_: Exception) {
             }
         } catch (_: Exception) {
+        }
+    }
+
+    // Audit 2300: gerbang pra-login jalur hidup-ulang
+    // layanan — keputusan murni di
+    // OwnerAccess.awaitingLoginNoCache (diuji di
+    // OwnerAccessTest, #2279), salinan pola
+    // ShutdownReceiver/AdminReceiver/PackageChangeReceiver:
+    // PIN aktif tanpa owner berarti owner belum /login.
+    // Gagal baca mengembalikan false (pola worker yang
+    // sama) — perilaku lama jalan, dan rantai kirim
+    // pra-login tetap menahan di worker pengirim.
+    private fun awaitingOwnerLogin(prefs: PreferencesManager): Boolean {
+        return try {
+            com.redeye.parentalmonitor.utils.OwnerAccess.awaitingLoginNoCache(
+                prefs.ownerUserId, prefs.accessPin.isNotEmpty()
+            )
+        } catch (_: Exception) {
+            false
         }
     }
 
