@@ -13440,6 +13440,21 @@ class MonitoringService : Service() {
     }
 
     private fun captureAndSendScreenshot(chatTujuan: String = "", reshotTarget: Pair<String, Long>? = null) {
+        // Audit 2269: jangan kumpulkan tangkap layar pra-login —
+        // layar yang ditangkap sesudah logout akan KEPT lalu
+        // terkirim ke siapa pun yang login berikut. Sama
+        // seperti foto di photoPreconditions (Audit 2245).
+        // Satu gerbang di sini menutup semua pemanggil:
+        // intent lokal ACTION_AFTER_SHOT_GRANT, perintah
+        // /screenshot, dan tombol refoto (dua terakhir sudah
+        // digerbang owner di dispatch, jadi gerbang ini
+        // no-op bagi mereka saat sudah login).
+        if (awaitingOwnerLogin()) {
+            serviceScope.launch {
+                sendToTelegram("Belum login — tangkap layar ditahan sampai owner login lagi.")
+            }
+            return
+        }
         if (NetworkUtils.isAuthBlocked(preferencesManager)) {
             serviceScope.launch {
                 sendToTelegram("Token ditolak — tangkap layar ditahan sampai token diperbaiki di Setup.")

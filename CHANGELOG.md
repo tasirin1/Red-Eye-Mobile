@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Tangkap layar tidak lagi dikumpulkan pra-login: `captureAndSendScreenshot()` kini menolak bila owner belum login, sama seperti foto di `photoPreconditions` (Audit 2245) — sebelumnya izin MediaProjection yang diberi pemegang HP di Setup langsung mengambil layar sesudah logout, berkasnya KEPT lalu terkirim ke siapa pun yang login berikut; jalur perintah `/screenshot` dan tombol refoto tidak berubah karena sudah digerbang owner di dispatch (#2269).
+
 - Kode 6 digit yang dibelah tab atau spasi non-breaking tanpa kata kunci OTP kini ikut tertopeng: kelas pemisah `DIGIT_GROUPS` di `NotificationPrivacy` kini mengenal `\t` dan `\u00A0` — sebelumnya `123\t456` / `123\u00A0456` lolos tanpa topeng karena tiap potong hanya 3 digit dan pemisahnya tak dikenal, sementara kata kunci ada pun hanya menutupi potong pertama lewat `SHORT_DIGIT_CODE`; batas 64 aksara dan kode huruf-saja huruf kecil semua yang lolos tetap seperti sebelumnya (#2267).
 
 - Adopsi chat hasil migrasi grup→supergrup kini membatalkan catatan restore terkonfirmasi dalam commit yang sama (`setChatIdIfCurrentSync`, sama seperti `adoptOwnerChatSync` pada #2255): sebelumnya restore yang dikonfirmasi owner lalu grup bermigrasi dalam jendela 60 detik diterapkan dengan chat lama yang sudah mati sehingga laporan monitoring hilang senyap ke chat mati; epoch tidak dinaikkan karena rantai terapkan (pemeriksa restore tertahan saat startup) hanya membaca catatan persisten (#2268).
