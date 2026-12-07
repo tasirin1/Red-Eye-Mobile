@@ -2549,9 +2549,16 @@ class MonitoringService : Service() {
     }
 
     private fun persistPairBudget() {
+        // Di bawah loginPersistLock (issue #2296, pola
+        // #2182): potret anggaran ditulis dari atomik
+        // in-memory yang berubah bersamaan; tanpa kunci,
+        // potret lama bisa menimpa keadaan lebih baru
+        // dari jalur berbeda.
+        synchronized(loginPersistLock) {
         try {
             preferencesManager.pairFailBudget = "g=" + pairGlobalFails.get() + "," + pairGlobalLastWall.get()
         } catch (_: Exception) { }
+        }
     }
 
     // Satu kunci untuk semua baca-ubah-tulis simpanan kunci
