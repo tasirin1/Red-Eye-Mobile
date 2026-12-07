@@ -492,6 +492,22 @@ class NotificationForwarderService : NotificationListenerService() {
         if (!cfgCacheFilled || now - cfgCacheAt >= 10_000L) refreshCfgCache(prefs, now)
     }
 
+    // Audit 2270: gerbang pra-login layanan ini — sama seperti
+    // ownerLoginPending() di SendMessageWorker (#675): PIN aktif
+    // tanpa owner berarti owner belum /login. Layanan ini tak
+    // punya cache kredensial seperti MonitoringService, jadi
+    // baca prefs langsung; gagal baca mengembalikan false
+    // (pola worker yang sama) — pengiriman tetap ditahan
+    // worker sampai login berikut.
+    private fun awaitingOwnerLogin(): Boolean {
+        return try {
+            val prefs = prefsRef ?: PreferencesManager.getInstance(this)
+            prefs.accessPin.isNotEmpty() && prefs.ownerUserId == 0L
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     private fun forwardingAllowed(): Boolean {
         val prefs = prefsRef ?: try {
             PreferencesManager.getInstance(this).also { adoptPrefs(it) }
@@ -938,6 +954,24 @@ class NotificationForwarderService : NotificationListenerService() {
         isSummary: Boolean = false,
         keyJoined: String = ""
     ) {
+        // Audit 2270: jangan kumpulkan/teruskan notifikasi
+        // pra-login — isi notifikasi yang masuk sesudah logout
+        // akan terantre lalu terkirim sekaligus ke siapa pun
+        // yang login berikut. Sama seperti teks/SMS yang
+        // DROPPED pra-login (Audit 2245). Satu gerbang di
+        // sini menutup kedua jalur masuk: handlePosted
+        // (normal) dan cabang luapan prioritas di
+        // onNotificationPosted — keduanya bermuara ke
+        // emitPost; cabang antre langsung di dalam emitPost
+        // (penyaring spam) ikut tertutup. Flush batch dari
+        // antrean (sudah dikumpulkan saat login) tidak lewat
+        // sini dan tetap jalan; notifikasi saat luring
+        // (login, tanpa jaringan) tetap diteruskan/diantar
+        // karena gerbang hanya menilai login, bukan jaringan.
+        // Catatan lokal /lastnotify (record) di handlePosted
+        // saat penerusan mati tidak diubah: itu hanya
+        // riwayat lokal, bukan kiriman.
+        if (awaitingOwnerLogin()) return
         if (isSummary && groupKey.isNotEmpty()) {
             // Cek dan penandaan groupSeen dalam SATU blok synchronized
             // (issue #703): blok terpisah membuat dua ringkasan grup yang
