@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.720] - 2026-12-07
+
 ### Fixed
 
 - Anggaran login global kini direset HANYA sesudah kunci lockout 10 menit benar-benar tertulis persisten: urutan lama mem-persist `g=0` dulu baru menulis kunci, sehingga mati proses / gagal tulis di celah itu menghilangkan kunci sedangkan anggaran sudah 0 dan restart memberi 50 tebakan segar; kini `setLoginGlobalLockout()` dipanggil dulu dan tulisnya diverifikasi lewat baca-balik `loginGlobalLockoutUntil` (setter itu menelan gagal di dalamnya, jadi panggilan saja tak membuktikan tulis berhasil) — bila baca-balik tak cocok, anggaran tetap ≥ ambang sehingga PIN salah berikut mencoba mengunci lagi, dan kegagalan dicatat di logcat, bukan ditelan senyap; kunci memori tetap dipasang apa pun hasilnya agar proses yang sedang jalan tetap terkunci, dan persist-ulang sesudah penolan (pola #1295) tetap terjaga (#2275, pola #2274).
