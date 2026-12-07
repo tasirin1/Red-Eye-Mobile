@@ -81,6 +81,23 @@ class RedactTest {
     }
 
     @Test
+    fun tokenTerbelahDuaKaliDitopeng() {
+        // #2302: residu #2289 — belahan 2x spasi/tab (3 segmen).
+        val seg = "A".repeat(15)
+        assertEquals("url ***", Redact.token("url 123456789:$seg $seg $seg"))
+        assertEquals("url ***", Redact.token("url 123456789:$seg\t$seg\t$seg"))
+        assertEquals("url *** ok", Redact.token("url 123456789:$seg $seg $seg ok"))
+        // Bentuk ter-encode + belah 2x (3 segmen agar rapat mencapai 35 aksara).
+        assertEquals("url ***", Redact.token("url 123456789%3A\t$seg $seg $seg"))
+        // Teks jinak tetap utuh.
+        assertEquals(
+            "Error 12345: please see the documentation for more information today",
+            Redact.token("Error 12345: please see the documentation for more information today")
+        )
+        assertEquals("url 123456789: ABC ok", Redact.token("url 123456789: ABC ok", "rahasialain123"))
+    }
+
+    @Test
     fun rahasiaBukanAngkaDigantiMentah() {
         assertEquals("***", Redact.token("a:b", "a:b"))
     }

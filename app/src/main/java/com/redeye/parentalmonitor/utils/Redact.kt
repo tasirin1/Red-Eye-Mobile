@@ -18,12 +18,12 @@ object Redact {
     // ekor tampil terpisah. Alternatif pertama menutup belahan
     // ekor sesudah ':' (termasuk tepat sesudah ':'), alternatif
     // kedua belahan tepat sebelum ':', alternatif ketiga belahan
-    // di kepala digit. Hanya SATU
-    // belahan yang ditutup: kalimat jinak "12345: kata kata ..."
+    // di kepala digit. Hanya DUA
+    // belahan yang ditutup (issue #2302): kalimat jinak "12345: kata kata ..."
     // yang dirampatkan mencapai 35 aksara sengaja dibiarkan agar
-    // teks diagnosis tak ikut tertutup, dan token terbelah dua
+    // teks diagnosis tak ikut tertutup, dan token terbelah tiga
     // kali atau lebih tetap menjadi residu.
-    private val TOKEN_BELAH_SPASI = Regex("[0-9]{5,15}[ \t]*(?::|(?i:%3A))[ \t]*[A-Za-z0-9_-]{0,34}[ \t]+[A-Za-z0-9_-]+|[0-9]{5,15}[ \t]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}|[0-9]+[ \t]+[0-9]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}")
+    private val TOKEN_BELAH_SPASI = Regex("[0-9]{5,15}[ \t]*(?::|(?i:%3A))[ \t]*[A-Za-z0-9_-]{0,34}(?:[ \t]+[A-Za-z0-9_-]+){1,2}|[0-9]{5,15}[ \t]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}|[0-9]+[ \t]+[0-9]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}")
     private val SPASI_TAB = Regex("[ \t]+")
     // PIN plaintext berlabel (issue #2287): accessPin tersimpan
     // sejak #2248 berupa hash PBKDF2, jadi replace literal
