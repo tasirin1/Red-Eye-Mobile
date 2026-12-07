@@ -2170,7 +2170,7 @@ class NotificationForwarderService : NotificationListenerService() {
             null
         }
         val migrated = if (code == 400) adoptMigratedChat(prefs, body, chatId) else false
-        return TelegramSendPolicy.classify(response.isSuccessful, response.body()?.ok == true, code, body, migrated)
+        return TelegramSendPolicy.classify(response.isSuccessful, response.body()?.ok == true, code, body, migrated, response.body()?.result)
     }
 
     private suspend fun forwardPlainFallback(url: String, botToken: String, chatId: String, original: String, plain: String, prefs: PreferencesManager, priority: Boolean = false): Boolean {

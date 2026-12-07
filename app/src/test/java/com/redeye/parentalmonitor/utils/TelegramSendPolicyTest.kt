@@ -8,12 +8,19 @@ import org.junit.Test
 
 class TelegramSendPolicyTest {
 
-    private fun kind(isSuccessful: Boolean, ok: Boolean, code: Int, body: String?, migrated: Boolean = false) =
-        TelegramSendPolicy.classify(isSuccessful, ok, code, body, migrated).kind
+    private fun kind(isSuccessful: Boolean, ok: Boolean, code: Int, body: String?, migrated: Boolean = false, result: com.google.gson.JsonElement? = null) =
+        TelegramSendPolicy.classify(isSuccessful, ok, code, body, migrated, result).kind
 
     @Test
     fun sentOnlyWhenSuccessfulAndOk() {
-        assertEquals(TelegramSendPolicy.Kind.SENT, kind(true, true, 200, null))
+        // Audit 2276: SENT wajib membawa result.message_id
+        // yang sah (gerbang #2261) — ok:true tanpa result
+        // bukan bukti kirim, melainkan gagal sementara.
+        val valid = JsonParser.parseString("{\"message_id\":123,\"chat\":{\"id\":1}}")
+        assertEquals(TelegramSendPolicy.Kind.SENT, kind(true, true, 200, null, result = valid))
+        assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(true, true, 200, null))
+        assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(true, true, 200, null, result = JsonParser.parseString("{}")))
+        assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(true, true, 200, null, result = JsonParser.parseString("{\"message_id\":0}")))
         // 200 dengan ok=false adalah anomali tak terdaftar:
         // sementara, bukan penolakan permanen (issue #1336).
         assertEquals(TelegramSendPolicy.Kind.TRANSIENT, kind(true, false, 200, null))

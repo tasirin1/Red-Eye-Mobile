@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Sukses kirim lewat jalur layanan kini wajib membawa `result.message_id` yang sah (gerbang #2261, `TelegramSendPolicy.hasValidMessageId`): `classify()` menerima `result` dan menilai `ok:true` tanpa `message_id` sebagai gagal sementara (TRANSIENT) sehingga pesan dipertahankan untuk retry, bukan dinilai terkirim lalu hilang; kedua pemanggil pusat — `classifySend()` di `MonitoringService` (jalur override, utama, dan fallback polos) dan `classifyForward()` di `NotificationForwarderService` — kini meneruskan `response.body()?.result`, dan situs se-pola `sendDirect()` ikut digerbang untuk petunjuk login/logout (#2276).
+
 ## [1.6.720] - 2026-12-07
 
 ### Fixed

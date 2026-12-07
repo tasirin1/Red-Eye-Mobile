@@ -13,8 +13,13 @@ object TelegramSendPolicy {
 
     class Outcome(val kind: Kind, val code: Int, val retryAfterSecs: Long = 0L)
 
-    fun classify(isSuccessful: Boolean, ok: Boolean, code: Int, errorBody: String?, migrated: Boolean): Outcome {
-        if (isSuccessful && ok) return Outcome(Kind.SENT, code)
+    fun classify(isSuccessful: Boolean, ok: Boolean, code: Int, errorBody: String?, migrated: Boolean, result: JsonElement? = null): Outcome {
+        // Audit 2276: `ok:true` saja bukan bukti kirim
+        // (gerbang #2261): SENT wajib membawa
+        // result.message_id yang sah — tanpa itu respons
+        // dinilai gagal sementara agar pesan dipertahankan
+        // untuk retry, bukan dinilai terkirim lalu hilang.
+        if (isSuccessful && ok) return if (hasValidMessageId(result)) Outcome(Kind.SENT, code) else Outcome(Kind.TRANSIENT, code)
         return when {
             code == 429 -> Outcome(Kind.RATE_LIMITED, code, NetworkUtils.parseRetryAfter(errorBody))
             code == 401 || code == 403 -> Outcome(Kind.AUTH_FAILED, code)

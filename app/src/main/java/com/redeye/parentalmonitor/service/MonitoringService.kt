@@ -2713,7 +2713,11 @@ class MonitoringService : Service() {
                 if (!response.isSuccessful) {
                     try { response.errorBody()?.close() } catch (_: Exception) { }
                 }
-                response.isSuccessful && response.body()?.ok == true
+                // Audit 2276: ok:true saja bukan bukti kirim
+                // (gerbang #2261) — tanpa result.message_id
+                // yang sah, petunjuk dinilai tak terkirim.
+                response.isSuccessful && response.body()?.ok == true &&
+                    TelegramSendPolicy.hasValidMessageId(response.body()?.result)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
@@ -9761,7 +9765,7 @@ class MonitoringService : Service() {
             null
         }
         val migrated = if (code == 400) adoptMigratedChat(body, chatId) else false
-        return TelegramSendPolicy.classify(response.isSuccessful, response.body()?.ok == true, code, body, migrated)
+        return TelegramSendPolicy.classify(response.isSuccessful, response.body()?.ok == true, code, body, migrated, response.body()?.result)
     }
 
     private suspend fun sendToTelegram(
