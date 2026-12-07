@@ -3438,6 +3438,18 @@ class PreferencesManager(context: Context) {
         if (tokenChanged || chatChanged) {
             editor.putString(KEY_COMMANDS_TOKEN_HASH, "")
             editor.putString(KEY_OWNER_PAIR_CODE, "")
+            // Audit 2305 (residu #2292/#875): username bot milik
+            // token LAMA ikut dikosongkan di commit yang sama
+            // dengan tulis token — bukan bergantung pada listener
+            // MonitoringService (hanya hidup saat layanan jalan)
+            // atau pada simpanUsernameBotTeruji di Setup (commit
+            // kedua sesudah commit token, jadi mati proses di
+            // antaranya menyisakan username era lama untuk token
+            // baru dan gerbang belajar getMe yang hanya jalan bila
+            // kosong tak pernah terisi ulang; sekelas #2293).
+            // Hanya bila token berubah: ganti chat saja memakai
+            // bot yang sama, jadi username-nya tetap sah.
+            if (tokenChanged) editor.putString(KEY_BOT_USERNAME, "")
             editor.remove(KEY_LAST_UPDATE_ID)
             bumpCredentialGeneration(editor)
             editor.remove(KEY_INITIAL_SYNC_DONE)
