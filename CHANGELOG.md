@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Fixed
+
+- Jejak throwable di `Log.e` kegagalan total `SendMessageWorker` kini diredaksi sebagai teks (pola #2285): sebelumnya throwable mentah `e` diserahkan sebagai argumen ketiga `Log.e`, sehingga `Log.e` mencetak `e.toString()` + jejak mentah tanpa redaksi di bawah pesan yang sudah diredaksi — redaksi `e.message` menjadi sia-sia bila pesan pengecualian membawa token/chat ID. Kini `Log.getStackTraceString(e)` diredaksi lewat `Redact.token` dan ditempel sebagai teks; argumen throwable mentah dihapus. Perbaikan defensif (produsen pengecualian ber-rahasia di jalur ini tak terbukti — semua jalur tersegel) (#2303).
+
 ## [1.6.723] - 2026-12-07
 
 ### Fixed

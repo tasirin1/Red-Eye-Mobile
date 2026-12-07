@@ -134,7 +134,12 @@ class SendMessageWorker(
                 // menelannya senyap sebagai sukses — kegagalan
                 // deterministik berputar tiap ±60 detik tanpa
                 // jejak apa pun untuk didiagnosis.
-                android.util.Log.e("SendMessageWorker", "doWork gagal total, jadwal ulang 60 dtk: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}", e)
+                // Jejak diredaksi sebagai teks (issue #2303, pola
+                // #2285): argumen throwable mentah mencetak
+                // e.toString() tanpa redaksi sebagai baris pertama
+                // jejak di logcat.
+                val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+                android.util.Log.e("SendMessageWorker", "doWork gagal total, jadwal ulang 60 dtk: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
                 try {
                     MessageScheduler.scheduleMessageSendNext(applicationContext, 60_000L)
                 } catch (_: Exception) {
