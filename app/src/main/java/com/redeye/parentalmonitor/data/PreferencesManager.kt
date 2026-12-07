@@ -2010,37 +2010,44 @@ class PreferencesManager(context: Context) {
 
     var accessPin: String
         get() = prefString(KEY_ACCESS_PIN, "")
-        set(value) {
-            synchronized(credentialLock) {
-                // PIN disimpan sebagai hash (issue #2248):
-                // forStorage meng-hash plaintext dan meneruskan
-                // hash yang sudah jadi; hash yang gagal ("") tak
-                // boleh mengosongkan PIN lama.
-                val toStore = com.redeye.parentalmonitor.utils.AccessPin.forStorage(value)
-                if (value.isNotEmpty() && toStore.isEmpty()) return@synchronized
-                // Audit 2265: PIN berubah dideteksi lewat
-                // verify, bukan banding string — plaintext
-                // tak pernah sama dengan hash tersimpan, jadi
-                // simpan ulang PIN yang sama sebelumnya selalu
-                // menaikkan generasi dan menghapus kode pairing.
-                val pinChanged = com.redeye.parentalmonitor.utils.AccessPin.isChanged(accessPin, value)
-                // commit(), bukan apply() (issue #2150):
-                // PIN akses adalah keadaan keamanan (doktrin
-                // #1370) — apply() yang belum ter-flush saat
-                // proses mati membuat PIN lama bangkit dari
-                // cakram, sama seperti penulis kredensial lain
-                // yang semuanya commit(). Hasil commit
-                // diperiksa (audit 2265): commit yang gagal
-                // membiarkan PIN lama bangkit sesudah restart,
-                // jadi gagal dicoba sekali lagi lalu dicatat.
-                val committed = commitWithRetry { editor ->
-                    editor.putString(KEY_ACCESS_PIN, toStore)
-                    if (pinChanged) bumpCredentialGeneration(editor)
-                    editor
-                }
-                if (!committed) android.util.Log.w("PreferencesManager", "accessPin: commit gagal — PIN lama bisa bangkit sesudah restart")
+        // Audit 2294: setter mengembalikan Unit, jadi
+        // pemanggil tak bisa membedakan PIN tersimpan
+        // atau gagal — tulis lewat setAccessPinSync
+        // yang mengembalikan hasil commit.
+        set(value) { setAccessPinSync(value) }
+
+    fun setAccessPinSync(value: String): Boolean {
+        return synchronized(credentialLock) {
+            // PIN disimpan sebagai hash (issue #2248):
+            // forStorage meng-hash plaintext dan meneruskan
+            // hash yang sudah jadi; hash yang gagal ("") tak
+            // boleh mengosongkan PIN lama.
+            val toStore = com.redeye.parentalmonitor.utils.AccessPin.forStorage(value)
+            if (value.isNotEmpty() && toStore.isEmpty()) return@synchronized false
+            // Audit 2265: PIN berubah dideteksi lewat
+            // verify, bukan banding string — plaintext
+            // tak pernah sama dengan hash tersimpan, jadi
+            // simpan ulang PIN yang sama sebelumnya selalu
+            // menaikkan generasi dan menghapus kode pairing.
+            val pinChanged = com.redeye.parentalmonitor.utils.AccessPin.isChanged(accessPin, value)
+            // commit(), bukan apply() (issue #2150):
+            // PIN akses adalah keadaan keamanan (doktrin
+            // #1370) — apply() yang belum ter-flush saat
+            // proses mati membuat PIN lama bangkit dari
+            // cakram, sama seperti penulis kredensial lain
+            // yang semuanya commit(). Hasil commit
+            // diperiksa (audit 2265): commit yang gagal
+            // membiarkan PIN lama bangkit sesudah restart,
+            // jadi gagal dicoba sekali lagi lalu dicatat.
+            val committed = commitWithRetry { editor ->
+                editor.putString(KEY_ACCESS_PIN, toStore)
+                if (pinChanged) bumpCredentialGeneration(editor)
+                editor
             }
+            if (!committed) android.util.Log.w("PreferencesManager", "accessPin: commit gagal — PIN lama bisa bangkit sesudah restart")
+            committed
         }
+    }
 
     fun setOwnerIdSync(id: Long): Boolean {
         return try {

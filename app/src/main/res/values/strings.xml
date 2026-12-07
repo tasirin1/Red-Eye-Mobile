@@ -26,6 +26,7 @@
     <string name="setup_storage_recovered">Encrypted storage reset. Enter the bot token again.</string>
     <string name="setup_storage_reset_failed">Credentials cleared, but encrypted storage could not be reset. Restart the app, then hold Save to try again.</string>
     <string name="setup_clear_queue_failed">Credentials cleared, but the message queue could not be confirmed empty. Restart the app and clear credentials again.</string>
+    <string name="setup_clear_pin_failed">Credentials cleared, but the access PIN could not be confirmed erased. Restart the app and clear credentials again.</string>
     <string name="setup_clear_title">Clear credentials?</string>
     <string name="setup_stop_title">Stop monitoring?</string>
     <string name="setup_stop_text">Monitoring will stop completely: no reports, alerts, or location updates will be sent until it is started again.</string>

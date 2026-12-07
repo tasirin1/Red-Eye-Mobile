@@ -942,6 +942,7 @@ class SetupActivity : AppCompatActivity() {
             var queueCleared = false
             var storageReset = false
             var wasVolatile = false
+            var pinCleared = false
             val gelombang2Jalan = configMutex.withLock {
                 if (saveSeq.get() != myClear) return@withLock false
                 try { prefs.setCredentialError("", 0L) } catch (_: Exception) { }
@@ -957,7 +958,7 @@ class SetupActivity : AppCompatActivity() {
                 try { prefs.lastSmsSendAt = 0L } catch (_: Exception) { }
                 try { prefs.commandsTokenHash = "" } catch (_: Exception) { }
                 try { prefs.setOwnerPairCode("") } catch (_: Exception) { }
-                try { prefs.accessPin = "" } catch (_: Exception) { }
+                try { pinCleared = prefs.setAccessPinSync("") } catch (_: Exception) { pinCleared = false }
                 try { prefs.syncInterval = com.redeye.parentalmonitor.BuildConfig.SYNC_INTERVAL } catch (_: Exception) { }
                 try { prefs.cameraInterval = 1 } catch (_: Exception) { }
                 try { prefs.patrolInterval = 30 } catch (_: Exception) { }
@@ -1028,6 +1029,7 @@ class SetupActivity : AppCompatActivity() {
                 val messageRes = when {
                     storageReset -> R.string.setup_storage_recovered
                     !queueCleared -> R.string.setup_clear_queue_failed
+                    !pinCleared -> R.string.setup_clear_pin_failed
                     wasVolatile -> R.string.setup_storage_reset_failed
                     else -> R.string.setup_credentials_cleared
                 }

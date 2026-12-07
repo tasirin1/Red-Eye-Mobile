@@ -26,6 +26,7 @@
     <string name="setup_storage_recovered">Penyimpanan terenkripsi direset. Isi lagi token bot.</string>
     <string name="setup_storage_reset_failed">Kredensial dihapus, tetapi penyimpanan terenkripsi gagal direset. Mulai ulang aplikasi, lalu tahan tombol Simpan untuk mencoba lagi.</string>
     <string name="setup_clear_queue_failed">Kredensial dihapus, tetapi antrean pesan belum bisa dipastikan kosong. Mulai ulang aplikasi lalu hapus kredensial lagi.</string>
+    <string name="setup_clear_pin_failed">Kredensial dihapus, tetapi PIN akses belum bisa dipastikan terhapus. Mulai ulang aplikasi lalu hapus kredensial lagi.</string>
     <string name="setup_clear_title">Hapus kredensial?</string>
     <string name="setup_stop_title">Hentikan monitoring?</string>
     <string name="setup_stop_text">Monitoring akan berhenti total: tidak ada laporan, peringatan, atau pembaruan lokasi yang dikirim sampai dinyalakan lagi.</string>

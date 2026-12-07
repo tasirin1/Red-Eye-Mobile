@@ -2969,7 +2969,11 @@ class MonitoringService : Service() {
         // hash-nya — pemilik tidak terkunci keluar dari
         // PIN-nya sendiri.
         if (!com.redeye.parentalmonitor.utils.AccessPin.isHashed(accessPin)) {
-            try { preferencesManager.accessPin = arg } catch (_: Exception) { }
+            // Audit 2294: migrasi hash memakai setAccessPinSync
+            // agar commit yang gagal tercatat — PIN plaintext
+            // bertahan dan migrasi dicoba lagi saat login berikut.
+            val pinMigrated = try { preferencesManager.setAccessPinSync(arg) } catch (_: Exception) { false }
+            if (!pinMigrated) android.util.Log.e("MonitoringService", "Migrasi PIN warisan ke hash gagal commit — PIN plaintext bertahan")
         }
         val ownerId = senderId.toLongOrNull() ?: return true
         // Hanya komit adopsi yang wajib eksklusif terhadap
