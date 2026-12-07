@@ -2263,7 +2263,21 @@ class NotificationForwarderService : NotificationListenerService() {
                 MessageScheduler.scheduleMessageSend(this)
                 return kembaliAntre(queued)
             }
-            if (prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring || !prefs.isMonitoringEnabled) return false
+            if (prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring || !prefs.isMonitoringEnabled) {
+                // Gugur di cabang ini tetap tercatat (issue
+                // #2298): sebelumnya return false mentah —
+                // satu-satunya cabang tanpa antre dan tanpa
+                // akuntansi gugur — sehingga batch yang
+                // ter-flush dalam jendela ≤5 detik sesudah
+                // monitoring dimatikan hilang tanpa jejak.
+                // Sengaja TIDAK diantre seperti cabang jeda:
+                // monitoring dimatikan pemilik, bukan jeda
+                // sementara — antrean akan mengirim
+                // notifikasi basi saat monitoring dinyalakan
+                // lagi.
+                try { noteDroppedNotification(msgCount) } catch (_: Exception) { }
+                return false
+            }
             if (prefs.monitoringPaused) {
                 val queued = queue().addMessage(message, priority)
                 MessageScheduler.scheduleMessageSend(this)
