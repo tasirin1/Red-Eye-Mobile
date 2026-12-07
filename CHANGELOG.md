@@ -14,6 +14,8 @@
 
 - Token Telegram yang terbelah dua spasi/tab kini ikut tertopeng oleh `Redact.token`: alternatif pertama `TOKEN_BELAH_SPASI` kini merapatkan sampai dua belahan tambahan (`{1,2}`) — sebelumnya hanya satu, sehingga ekor 45 aksara yang terbelah 2x (3 segmen) lolos utuh. Penggantinya hanya menutup awalan tersingkat (per segmen) yang rapatnya sudah token, supaya kata sesudah token (mis. "ok") tak ikut tertutup — menutup seluruh match sekaligus terbukti memakan kata itu (CI merah tes #2289 `:62` pada percobaan pertama, diperbaiki tindak lanjut). Batas `{1,2}` disengaja: pengulangan tak berbatas akan menelan kata biasa sesudah token dan kalimat jinak 3–4 kata panjang (pelajaran #2240); token terbelah tiga kali atau lebih tetap menjadi residu (#2302).
 
+- Setter `restoreConfirmedJson` kini digerbang mode volatile (pola #2291): tulisan tak-kosong ditolak bila `storageEncrypted` belum tegak — sebelumnya properti ini menulis kunci yang sama dengan `saveRestoreConfirmed()` tanpa gerbang apa pun, sehingga pemanggil masa depan bisa menyimpan JSON kredensial lengkap selama mode volatile lewat properti, bukan lewat fungsi yang digerbang; gerbang sengaja hanya memeriksa flag, tanpa `requireEncryptedStorage()` (alasan yang sama dengan #2291: bisa tidur sambil memegang `restoreLock`); pengosongan (`""`) tetap selalu lolos karena itu pembersihan catatan, dan kedelapan situs pemanggil kini hanya menulis `""` sehingga perilaku hidup tak berubah (#2304).
+
 ## [1.6.722] - 2026-12-07
 
 ### Fixed

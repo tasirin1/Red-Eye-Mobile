@@ -1878,9 +1878,25 @@ class PreferencesManager(context: Context) {
         get() = prefLong(KEY_RESTORE_EPOCH, 0L)
         set(value) { sharedPreferences.edit().putLong(KEY_RESTORE_EPOCH, value).commit() }
 
+    // Gerbang volatile (issue #2304, pola #2291):
+    // setter ini menulis kunci yang sama dengan
+    // saveRestoreConfirmed() — tanpa gerbang, pemanggil
+    // masa depan bisa menyimpan JSON kredensial lengkap
+    // selama mode volatile lewat properti ini. Sengaja
+    // HANYA memeriksa flag, tanpa memanggil
+    // requireEncryptedStorage(), alasan yang sama
+    // dengan #2291 (bisa tidur sambil memegang
+    // restoreLock). Hanya tulisan tak-kosong yang
+    // digerbang: pengosongan ("") adalah pembersihan
+    // catatan dan harus selalu lolos — kalau tidak,
+    // catatan basi tak bisa dihapus selama volatile.
+    // Kedelapan situs pemanggil kini hanya menulis "".
     var restoreConfirmedJson: String
         get() = prefString(KEY_RESTORE_CONFIRMED_JSON, "")
-        set(value) { sharedPreferences.edit().putString(KEY_RESTORE_CONFIRMED_JSON, value).commit() }
+        set(value) {
+            if (value.isNotEmpty() && !storageEncrypted) return
+            sharedPreferences.edit().putString(KEY_RESTORE_CONFIRMED_JSON, value).commit()
+        }
 
     var restoreConfirmedDeadline: Long
         get() = prefLong(KEY_RESTORE_CONFIRMED_DEADLINE, 0L)
