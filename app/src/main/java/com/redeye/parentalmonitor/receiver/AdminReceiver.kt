@@ -121,7 +121,14 @@ class AdminReceiver : DeviceAdminReceiver() {
     private fun kirimAlertAdmin(appContext: Context, teks: String) {
         try {
             val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
-            if (!prefs.isConfigured() || prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring) return
+            // Audit 2280: jangan kumpulkan/kirim alert admin pra-login —
+            // sesudah /logout, "Admin perangkat dimatikan" / "percobaan
+            // mematikan Device Admin" terkirim langsung ke chat owner lama
+            // lewat kirimLangsung, atau terantre lalu dilepas ke siapa pun
+            // yang login berikut. Satu gerbang di sini menutup kirim langsung
+            // dan antrean sekaligus, pola yang sama dengan ShutdownReceiver
+            // (#2279); alert saat login tak berubah.
+            if (!prefs.isConfigured() || prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring || awaitingOwnerLogin(prefs)) return
             if (kirimLangsung(appContext, prefs, teks)) return
             val masukAntrean = try {
                 com.redeye.parentalmonitor.data.MessageQueue.getInstance(appContext).addMessage(teks, true)
@@ -134,6 +141,22 @@ class AdminReceiver : DeviceAdminReceiver() {
             com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
         } catch (e: Exception) {
             android.util.Log.e("AdminReceiver", "Admin alert failed", e)
+        }
+    }
+
+    // Audit 2280: gerbang pra-login jalur alert admin — keputusan
+    // murni di OwnerAccess.awaitingLoginNoCache (diuji di OwnerAccessTest,
+    // #2279), salinan pola ShutdownReceiver: PIN aktif tanpa owner berarti
+    // owner belum /login. Gagal baca mengembalikan false — kirim langsung
+    // tetap mustahil saat itu karena token/chat ikut terbaca default kosong,
+    // dan antrean yang sempat ditulis ditahan worker sampai login berikut.
+    private fun awaitingOwnerLogin(prefs: com.redeye.parentalmonitor.data.PreferencesManager): Boolean {
+        return try {
+            com.redeye.parentalmonitor.utils.OwnerAccess.awaitingLoginNoCache(
+                prefs.ownerUserId, prefs.accessPin.isNotEmpty()
+            )
+        } catch (_: Exception) {
+            false
         }
     }
 
