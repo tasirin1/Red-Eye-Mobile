@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Sisa situs `ok:true` tanpa `result` kini ikut digerbang (gerbang `message_id` #2261, pola #2276/#2277): `deleteIncomingMessage()` menilai hapus berhasil hanya bila `result` boolean `true` — sebelumnya respons `200 {"ok":true}` tanpa `result` (proxy rusak/jahat) dinilai terhapus, sehingga PIN login/kode restore/PIN backup tertinggal di riwayat chat tanpa peringatan hapus manual, padahal keenam situs pemanggil sudah memeriksa nilai kembali ini (pola #2140); `editTextMessage()` kini wajib `result.message_id` yang sah sebelum menu dicatat ter-render; `setMyCommands()` (public + owner) kini wajib `result:true` sebelum `commandsTokenHash` dipersist, sehingga daftar perintah yang tak pernah terdaftar tak lagi menunda pendaftaran ulang sampai token/owner/PIN berubah; validasi restore (`validateRestoreTarget` + validasi ulang `applyRestoredSettings`) kini wajib `result.id` numerik bukan-nol dari `getMe`/`getChat` (id chat grup bisa negatif, jadi hanya bukan-nol yang disyaratkan) dan `result.message_id` yang sah dari tes kirim — sebelumnya restore bisa diterapkan dengan tes kirim yang tak terbukti; gerbang baru `TelegramSendPolicy.hasTrueResult()` dan `hasValidResultId()` dikunci tes di `TelegramSendPolicyTest` (#2297).
+
 ## [1.6.722] - 2026-12-07
 
 ### Fixed

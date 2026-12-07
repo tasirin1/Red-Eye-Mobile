@@ -56,6 +56,31 @@ object TelegramSendPolicy {
         return value > 0
     }
 
+    // Audit 2297: `ok:true` saja bukan bukti hapus/daftar —
+    // deleteMessage dan setMyCommands mengembalikan
+    // result:true; tanpa result boolean true, sukses
+    // dinilai palsu (PIN yang dinilai terhapus padahal
+    // tertinggal, perintah yang tak pernah terdaftar).
+    fun hasTrueResult(result: JsonElement?): Boolean {
+        if (result == null || !result.isJsonPrimitive) return false
+        val prim = result.asJsonPrimitive
+        return prim.isBoolean && prim.asBoolean
+    }
+
+    // Audit 2297: getMe/getChat mengembalikan objek
+    // User/Chat — result wajib objek dengan id numerik
+    // bukan nol; tanpa itu token/chat belum terbukti
+    // valid. id chat grup bisa negatif, jadi hanya
+    // keberadaan + tipe + bukan nol yang diperiksa,
+    // bukan tanda.
+    fun hasValidResultId(result: JsonElement?): Boolean {
+        if (result == null || !result.isJsonObject) return false
+        val id = result.asJsonObject.get("id") ?: return false
+        if (!id.isJsonPrimitive || !id.asJsonPrimitive.isNumber) return false
+        val value = id.asString.toLongOrNull() ?: return false
+        return value != 0L
+    }
+
     // Audit 2283: hasil kirim langsung berjangka (timeout) —
     // tiga keadaan, bukan Boolean. `withTimeoutOrNull` yang
     // habis di tengah kirim (respons belum tiba) TIDAK

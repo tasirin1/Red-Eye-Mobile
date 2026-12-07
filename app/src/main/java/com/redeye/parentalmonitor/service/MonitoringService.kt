@@ -4475,7 +4475,13 @@ class MonitoringService : Service() {
             )
             val url = "https://api.telegram.org/bot${botToken}/editMessageText"
             val response = TelegramClient.api.editMessageText(url, body)
-            if (response.isSuccessful && response.body()?.ok == true) {
+            // Audit 2297: ok:true saja bukan bukti edit
+            // (gerbang #2261) — editMessageText atas pesan
+            // bot mengembalikan Message; tanpa
+            // result.message_id yang sah, menu tak boleh
+            // dicatat ter-render.
+            if (response.isSuccessful && response.body()?.ok == true &&
+                TelegramSendPolicy.hasValidMessageId(response.body()?.result)) {
                 catatRenderMenu(chatId, messageId)
                 return true
             }
@@ -4626,10 +4632,15 @@ class MonitoringService : Service() {
                     com.redeye.parentalmonitor.network.BotCommandScope("chat", ownerId)
                 )
                 val ownerResp = TelegramClient.api.setMyCommands(url, ownerBody)
-                ownerOk = ownerResp.isSuccessful && ownerResp.body()?.ok == true
+                // Audit 2297: ok:true saja bukan bukti daftar
+                // (gerbang #2261) — setMyCommands
+                // mengembalikan result:true.
+                ownerOk = ownerResp.isSuccessful && ownerResp.body()?.ok == true &&
+                    TelegramSendPolicy.hasTrueResult(ownerResp.body()?.result)
                 if (!ownerOk) NetworkUtils.tutupBadanError(ownerResp)
             }
-            if (publicResp.isSuccessful && publicResp.body()?.ok == true && ownerOk) {
+            if (publicResp.isSuccessful && publicResp.body()?.ok == true &&
+                TelegramSendPolicy.hasTrueResult(publicResp.body()?.result) && ownerOk) {
                 preferencesManager.commandsTokenHash = tokenHash
                 if (com.redeye.parentalmonitor.BuildConfig.DEBUG) android.util.Log.i("MonitoringService", "Bot command menu registered")
             } else {
@@ -6245,7 +6256,12 @@ class MonitoringService : Service() {
         }
         try {
             val meResp = TelegramClient.api.getMe("https://api.telegram.org/bot$newToken/getMe")
-            if (!meResp.isSuccessful || meResp.body()?.ok != true) {
+            // Audit 2297: ok:true saja bukan bukti token valid
+            // (gerbang #2261) — getMe mengembalikan objek
+            // User dengan id; tanpa result.id yang sah,
+            // restore tak boleh jalan.
+            if (!meResp.isSuccessful || meResp.body()?.ok != true ||
+                !TelegramSendPolicy.hasValidResultId(meResp.body()?.result)) {
                 val code = meResp.code()
                 NetworkUtils.tutupBadanError(meResp)
                 sendToTelegram("⚠️ Token bot baru ditolak Telegram (kode $code). Setelan lama tidak diubah.")
@@ -6253,7 +6269,11 @@ class MonitoringService : Service() {
             }
             val encodedChat = try { URLEncoder.encode(newChat, "UTF-8") } catch (_: Exception) { newChat }
             val chatResp = TelegramClient.api.getChat("https://api.telegram.org/bot$newToken/getChat?chat_id=$encodedChat")
-            if (!chatResp.isSuccessful || chatResp.body()?.ok != true) {
+            // Audit 2297: ok:true saja bukan bukti chat bisa
+            // diakses (gerbang #2261) — getChat
+            // mengembalikan objek Chat dengan id.
+            if (!chatResp.isSuccessful || chatResp.body()?.ok != true ||
+                !TelegramSendPolicy.hasValidResultId(chatResp.body()?.result)) {
                 val code = chatResp.code()
                 NetworkUtils.tutupBadanError(chatResp)
                 sendToTelegram("⚠️ Chat ID baru tidak bisa diakses bot baru (kode $code). Setelan lama tidak diubah.")
@@ -6263,7 +6283,11 @@ class MonitoringService : Service() {
                 "https://api.telegram.org/bot$newToken/sendMessage",
                 TelegramMessage(chatId = newChat, text = "🔐 Tes koneksi restore Red Eye. Setelan akan dipakai dalam 60 detik.", parseMode = null)
             )
-            if (!testResp.isSuccessful || testResp.body()?.ok != true) {
+            // Audit 2297: ok:true saja bukan bukti tes kirim
+            // sampai (gerbang #2261) — sendMessage
+            // mengembalikan Message dengan message_id.
+            if (!testResp.isSuccessful || testResp.body()?.ok != true ||
+                !TelegramSendPolicy.hasValidMessageId(testResp.body()?.result)) {
                 val code = testResp.code()
                 NetworkUtils.tutupBadanError(testResp)
                 sendToTelegram("⚠️ Tes kirim ke chat baru gagal (kode $code). Setelan lama tidak diubah.")
@@ -6286,7 +6310,11 @@ class MonitoringService : Service() {
         val newChat = data.chatId.trim()
         try {
             val meResp = TelegramClient.api.getMe("https://api.telegram.org/bot$newToken/getMe")
-            if (!meResp.isSuccessful || meResp.body()?.ok != true) {
+            // Audit 2297: gerbang result yang sama dengan
+            // validateRestoreTarget — ok:true tanpa
+            // result.id bukan bukti token masih valid.
+            if (!meResp.isSuccessful || meResp.body()?.ok != true ||
+                !TelegramSendPolicy.hasValidResultId(meResp.body()?.result)) {
                 NetworkUtils.tutupBadanError(meResp)
                 audit("restore batal validasi ulang", "private")
                 sendToTelegram("⚠️ Token baru tidak valid lagi saat jatuh tempo. Setelan lama tetap dipakai.")
@@ -6294,7 +6322,11 @@ class MonitoringService : Service() {
             }
             val encodedChat = try { URLEncoder.encode(newChat, "UTF-8") } catch (_: Exception) { newChat }
             val chatResp = TelegramClient.api.getChat("https://api.telegram.org/bot$newToken/getChat?chat_id=$encodedChat")
-            if (!chatResp.isSuccessful || chatResp.body()?.ok != true) {
+            // Audit 2297: gerbang result yang sama dengan
+            // validateRestoreTarget — ok:true tanpa
+            // result.id bukan bukti chat bisa diakses.
+            if (!chatResp.isSuccessful || chatResp.body()?.ok != true ||
+                !TelegramSendPolicy.hasValidResultId(chatResp.body()?.result)) {
                 NetworkUtils.tutupBadanError(chatResp)
                 audit("restore batal validasi ulang", "private")
                 sendToTelegram("⚠️ Chat baru tidak bisa diakses saat jatuh tempo. Setelan lama tetap dipakai.")
@@ -6398,7 +6430,12 @@ class MonitoringService : Service() {
             // terhapus, sehingga PIN/kode restore tertinggal di chat
             // tanpa peringatan hapus manual di semua situs pemanggil
             // (pola #2140/#2272 sudah memeriksa nilai kembali ini).
-            delMsgResp.isSuccessful && delMsgResp.body()?.ok == true
+            // Audit 2297: ok:true saja juga bukan bukti hapus
+            // (gerbang #2261) — deleteMessage mengembalikan
+            // result:true; tanpa itu PIN dinilai terhapus
+            // padahal tertinggal, tanpa peringatan.
+            delMsgResp.isSuccessful && delMsgResp.body()?.ok == true &&
+                TelegramSendPolicy.hasTrueResult(delMsgResp.body()?.result)
         } catch (_: Exception) {
             false
         }

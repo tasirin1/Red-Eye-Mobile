@@ -74,6 +74,36 @@ class TelegramSendPolicyTest {
     }
 
     @Test
+    fun hasilBenarWajibUntukHapusDanDaftar() {
+        // Audit 2297: deleteMessage/setMyCommands
+        // mengembalikan result:true — ok:true tanpa result
+        // bukan bukti hapus/daftar.
+        assertTrue(TelegramSendPolicy.hasTrueResult(JsonParser.parseString("true")))
+        assertFalse(TelegramSendPolicy.hasTrueResult(null))
+        assertFalse(TelegramSendPolicy.hasTrueResult(JsonParser.parseString("false")))
+        assertFalse(TelegramSendPolicy.hasTrueResult(JsonParser.parseString("{}")))
+        assertFalse(TelegramSendPolicy.hasTrueResult(JsonParser.parseString("1")))
+        assertFalse(TelegramSendPolicy.hasTrueResult(JsonParser.parseString("\"true\"")))
+    }
+
+    @Test
+    fun idHasilWajibUntukGetMeDanGetChat() {
+        // Audit 2297: getMe/getChat mengembalikan objek
+        // User/Chat dengan id numerik — ok:true tanpa
+        // result.id bukan bukti token/chat valid. id chat
+        // grup bisa negatif, jadi hanya bukan-nol yang
+        // disyaratkan, bukan positif.
+        assertTrue(TelegramSendPolicy.hasValidResultId(JsonParser.parseString("{\"id\":123,\"username\":\"bot\"}")))
+        assertTrue(TelegramSendPolicy.hasValidResultId(JsonParser.parseString("{\"id\":-1001234567890,\"type\":\"supergroup\"}")))
+        assertFalse(TelegramSendPolicy.hasValidResultId(null))
+        assertFalse(TelegramSendPolicy.hasValidResultId(JsonParser.parseString("{}")))
+        assertFalse(TelegramSendPolicy.hasValidResultId(JsonParser.parseString("{\"id\":0}")))
+        assertFalse(TelegramSendPolicy.hasValidResultId(JsonParser.parseString("{\"id\":\"123\"}")))
+        assertFalse(TelegramSendPolicy.hasValidResultId(JsonParser.parseString("{\"id\":1.5}")))
+        assertFalse(TelegramSendPolicy.hasValidResultId(JsonParser.parseString("[]")))
+    }
+
+    @Test
     fun labelKirimanUlangMenandaiTakPasti() {
         // Audit 2283: salinan antrean dari percobaan kirim
         // langsung yang habis waktu (nasib tak diketahui —
