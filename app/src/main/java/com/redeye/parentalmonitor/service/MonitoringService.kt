@@ -9090,7 +9090,14 @@ class MonitoringService : Service() {
                         break
                     }
                     val sentSms = sendFitted(formatSmsMessage(part, freqMap, knownMap), queueOnFail = true, queuePriority = true)
-                    if (sentSms != SendStatus.DROPPED) {
+                    // QUEUED hanya setara terkirim bila antrean
+                    // persisten (issue #2278, pola #2148): pada
+                    // mode volatil isi antrean hilang bila proses
+                    // mati, jadi kursor tak boleh maju — pesan
+                    // dibaca ulang pada siklus berikut daripada
+                    // hilang permanen.
+                    val smsTercatat = sentSms == SendStatus.SENT || (sentSms == SendStatus.QUEUED && !messageQueue.isVolatileOnly())
+                    if (smsTercatat) {
                         val advSms = com.redeye.parentalmonitor.utils.CursorAdvance.penyelesaian(smsCursor, smsDate, part.map { it.id to it.date })
                         smsCursor = advSms.first
                         smsDate = advSms.second
@@ -9177,7 +9184,9 @@ class MonitoringService : Service() {
                         break
                     }
                     val sentCall = sendFitted(formatCallMessage(part, callKnown), queueOnFail = true, queuePriority = true)
-                    if (sentCall != SendStatus.DROPPED) {
+                    // Pola #2278 yang sama untuk panggilan.
+                    val callTercatat = sentCall == SendStatus.SENT || (sentCall == SendStatus.QUEUED && !messageQueue.isVolatileOnly())
+                    if (callTercatat) {
                         val advCall = com.redeye.parentalmonitor.utils.CursorAdvance.penyelesaian(callCursorId, callCursorDate, part.map { it.id to it.date })
                         callCursorId = advCall.first
                         callCursorDate = advCall.second
