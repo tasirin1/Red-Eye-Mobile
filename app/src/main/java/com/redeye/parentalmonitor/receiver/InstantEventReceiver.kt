@@ -86,9 +86,17 @@ class InstantEventReceiver : BroadcastReceiver() {
             executor.execute {
                 try {
                     try { PreferencesManager.refreshInstance(appContext) } catch (_: Exception) { }
+                    // Audit 2282: jangan teruskan peristiwa ke layanan pra-login —
+                    // sesudah /logout, SMS flash kelas-0 pemegang HP saat ini
+                    // diteruskan ke MonitoringService dan hanya ditahan oleh satu
+                    // gerbang di layanan (sendFitted DROPPED pra-login); satu
+                    // gerbang di sini menambah lapis kedua, pola #2279/#2281.
+                    // PDU tetap diurai sinkron di onReceive (#2209) — itu hanya
+                    // urai di memori, bukan kirim — dan pasangan yang terurai
+                    // dibuang bila gerbang ini menutup.
                     val active = try {
                         val prefs = PreferencesManager.getInstance(appContext)
-                        prefs.isConfigured() && prefs.isMonitoringEnabled && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring && !prefs.monitoringPaused
+                        prefs.isConfigured() && prefs.isMonitoringEnabled && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring && !prefs.monitoringPaused && !awaitingOwnerLogin(prefs)
                     } catch (_: Exception) {
                         false
                     }
@@ -140,6 +148,22 @@ class InstantEventReceiver : BroadcastReceiver() {
             }
             try { pending?.finish() } catch (_: Exception) {
             }
+        }
+    }
+
+    // Audit 2282: gerbang pra-login jalur peristiwa instan — keputusan
+    // murni di OwnerAccess.awaitingLoginNoCache (diuji di OwnerAccessTest,
+    // #2279), salinan pola ShutdownReceiver/AdminReceiver/PackageChangeReceiver:
+    // PIN aktif tanpa owner berarti owner belum /login. Gagal baca
+    // mengembalikan false — layanan tetap menahan lewat gerbang kirim
+    // pra-login di sendFitted, jadi ini lapis kedua, bukan satu-satunya.
+    private fun awaitingOwnerLogin(prefs: PreferencesManager): Boolean {
+        return try {
+            com.redeye.parentalmonitor.utils.OwnerAccess.awaitingLoginNoCache(
+                prefs.ownerUserId, prefs.accessPin.isNotEmpty()
+            )
+        } catch (_: Exception) {
+            false
         }
     }
 }
