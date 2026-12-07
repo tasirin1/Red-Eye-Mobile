@@ -118,6 +118,19 @@ class RedactTest {
     }
 
     @Test
+    fun chatIdCadanganAktifBilaSemuaRahasiaKosong() {
+        // #2288: CrashReporter selalu menyerahkan array 7 elemen;
+        // bila belum terkonfigurasi semuanya "" — array tak kosong
+        // tapi isinya kosong, jadi fallback chat-ID harus aktif.
+        assertEquals("ke *** gagal", Redact.token("ke 123456789 gagal", "", "", "", "", "", "", ""))
+        assertEquals("grup *** ok", Redact.token("grup -1001234567890 ok", "", ""))
+        // Jalur ber-':' (fallback diterapkan paling akhir).
+        assertEquals("err: ke *** gagal", Redact.token("err: ke 123456789 gagal", "", ""))
+        // Satu rahasia nyata tetap mematikan fallback (doktrin #1190).
+        assertEquals("epoch 1730000000 ok", Redact.token("epoch 1730000000 ok", "tokenrahasia123", ""))
+    }
+
+    @Test
     fun jejakPengecualianBertokenDitopeng() {
         // #2285: baris pertama jejak pengecualian adalah
         // e.toString() — pesan mentah — jadi Redact.token

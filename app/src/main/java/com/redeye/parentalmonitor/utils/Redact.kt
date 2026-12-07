@@ -46,7 +46,11 @@ object Redact {
         // menutup chat ID-nya sendiri secara eksplisit, dan
         // penerapan buta menelan deret 9-10 digit sah lain
         // (epoch detik, update_id) yang dibutuhkan diagnosis.
-        val samarkanBentukChat = secrets.isEmpty()
+        // Audit 2288: array berisi string kosong semua
+        // dianggap tanpa rahasia — CrashReporter selalu
+        // menyerahkan 7 elemen yang saat belum terkonfigurasi
+        // semuanya "".
+        val samarkanBentukChat = secrets.none { it.isNotEmpty() }
         var out = src
         for (secret in secrets) {
             if (secret.isEmpty()) continue
