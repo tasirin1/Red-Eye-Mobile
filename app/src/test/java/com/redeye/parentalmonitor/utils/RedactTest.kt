@@ -52,6 +52,35 @@ class RedactTest {
     }
 
     @Test
+    fun tokenTerbelahSpasiAtauTabDitopeng() {
+        // #2289: token terbelah SATU spasi/tab lolos kedua lintasan
+        // #724 (LINE_SPLIT hanya baris-baru, TOKEN_FALLBACK
+        // menuntut 35+ aksara berkesinambungan).
+        val ekor = "A".repeat(40)
+        assertEquals("url ***", Redact.token("url 123456789:\t$ekor"))
+        assertEquals("url ***", Redact.token("url 123456789: $ekor"))
+        assertEquals("url *** ok", Redact.token("url 123456789:\t$ekor ok"))
+        // Belah di tengah ekor.
+        assertEquals("url *** ok", Redact.token("url 123456789:" + ekor.substring(0, 20) + "\t" + ekor.substring(20) + " ok"))
+        assertEquals("url ***", Redact.token("url 123456789:" + ekor.substring(0, 20) + " " + ekor.substring(20)))
+        // Belah tepat sebelum ':' dan di kepala digit.
+        assertEquals("url *** ok", Redact.token("url 123456789 :$ekor ok"))
+        assertEquals("url ***", Redact.token("url 12345 6789:$ekor"))
+        // Bentuk ter-encode + tab.
+        assertEquals("url ***", Redact.token("url 123456789%3A\t$ekor"))
+        // Dengan rahasia lain, kepala ikut tertutup (fallback
+        // chat-ID mati, jadi tanpa perbaikan ini kepala tampil).
+        assertEquals("url ***", Redact.token("url 123456789:\t$ekor", "rahasialain123"))
+        // Teks jinak sesudah ':' tetap utuh — kalimat panjang
+        // yang dirampatkan mencapai 35 aksara sengaja dibiarkan.
+        assertEquals(
+            "Error 12345: please see the documentation for more information today",
+            Redact.token("Error 12345: please see the documentation for more information today")
+        )
+        assertEquals("url 123456789: ABC ok", Redact.token("url 123456789: ABC ok", "rahasialain123"))
+    }
+
+    @Test
     fun rahasiaBukanAngkaDigantiMentah() {
         assertEquals("***", Redact.token("a:b", "a:b"))
     }

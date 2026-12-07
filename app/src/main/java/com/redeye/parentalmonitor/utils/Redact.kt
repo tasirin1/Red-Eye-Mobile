@@ -12,6 +12,19 @@ object Redact {
     // dibiarkan agar log tetap bisa didiagnosis.
     private val CHAT_ID_FALLBACK = Regex("-100[0-9]{9,10}(?![0-9])|(?<![0-9])[0-9]{9,10}(?![0-9])")
     private val LINE_SPLIT = Regex("(?<=[A-Za-z0-9_:-])\r?\n(?=[A-Za-z0-9_:-])")
+    // Token terbelah SATU spasi/tab (issue #2289, residu pola
+    // #724): belahan baris-baru sudah ditutup LINE_SPLIT di atas,
+    // tapi belahan spasi/tab lolos kedua lintasan — kepala dan
+    // ekor tampil terpisah. Alternatif pertama menutup belahan
+    // ekor sesudah ':' (termasuk tepat sesudah ':'), alternatif
+    // kedua belahan tepat sebelum ':', alternatif ketiga belahan
+    // di kepala digit. Hanya SATU
+    // belahan yang ditutup: kalimat jinak "12345: kata kata ..."
+    // yang dirampatkan mencapai 35 aksara sengaja dibiarkan agar
+    // teks diagnosis tak ikut tertutup, dan token terbelah dua
+    // kali atau lebih tetap menjadi residu.
+    private val TOKEN_BELAH_SPASI = Regex("[0-9]{5,15}[ \t]*(?::|(?i:%3A))[ \t]*[A-Za-z0-9_-]{0,34}[ \t]+[A-Za-z0-9_-]+|[0-9]{5,15}[ \t]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}|[0-9]+[ \t]+[0-9]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}")
+    private val SPASI_TAB = Regex("[ \t]+")
     // PIN plaintext berlabel (issue #2287): accessPin tersimpan
     // sejak #2248 berupa hash PBKDF2, jadi replace literal
     // tak pernah cocok dengan PIN plaintext 6-12 digit — PIN
@@ -38,6 +51,17 @@ object Redact {
         }
     }
 
+    // Audit 2289: rapatkan calon token terbelah spasi/tab lalu
+    // cocokkan ulang ke TOKEN_FALLBACK — hanya ditopeng bila
+    // bentuk rapatnya memang token (ekor 35+ aksara), bila tidak
+    // teks asli dikembalikan utuh.
+    private fun samarkanTokenBelahSpasi(teks: String): String {
+        return TOKEN_BELAH_SPASI.replace(teks) { cocok ->
+            val rapat = cocok.value.replace(SPASI_TAB, "")
+            if (TOKEN_FALLBACK.containsMatchIn(rapat)) "***" else cocok.value
+        }
+    }
+
     fun token(value: String?, vararg secrets: String): String {
         val src: String = value ?: ""
         if (src.isEmpty()) return ""
@@ -60,7 +84,7 @@ object Redact {
         // agar ikut terbawa lintasan tanpa ':' di bawah.
         out = samarkanPinBerlabel(out)
         if (!out.contains(':') && !out.contains("%3a", ignoreCase = true)) return if (samarkanBentukChat) out.replace(CHAT_ID_FALLBACK, "***") else out
-        val direct = out.replace(TOKEN_FALLBACK, "***")
+        val direct = samarkanTokenBelahSpasi(out.replace(TOKEN_FALLBACK, "***"))
         // Token terbelah baris: satukan baris di antara karakter token lalu
         // coba lagi — dijalankan juga sesudah penggantian langsung berhasil,
         // agar token terbelah kedua dalam string yang sama tidak lolos
