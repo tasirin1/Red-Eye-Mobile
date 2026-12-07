@@ -14191,7 +14191,11 @@ class MonitoringService : Service() {
             }
             return MediaSendOutcome.KEPT
         }
-        val errorBody = errorFull.take(200)
+        // Badan error diredaksi seperti Log.e lain di berkas ini
+        // (issue #2273): badan mentah dari server/proxy bisa
+        // menggema rahasia; label dan kode HTTP di luar
+        // errorBody tidak disentuh.
+        val errorBody = redactToken(errorFull.take(200))
         android.util.Log.e("MonitoringService", "✗ Failed to send ${label.lowercase()}: $code $errorBody")
         notifyMediaSendFailure(jenis, "HTTP $code $errorBody".trim())
         return MediaSendOutcome.KEPT

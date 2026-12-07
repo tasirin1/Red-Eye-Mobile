@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Badan error Telegram mentah di `classifyMediaRejection()` kini lewat `redactToken()` sebelum masuk logcat dan diteruskan ke chat owner (`notifyMediaSendFailure`): sebelumnya `errorFull.take(200)` dicatat apa adanya — satu-satunya `Log.e` di berkas ini yang membawa badan dari server/proxy tanpa redaksi — padahal badan error bisa menggema token/chat ID; label dan kode HTTP tidak disentuh, dan kasus migrasi tetap ditangani sebelum titik ini (`adoptMigratedChat`). Pembawa rahasia konkret belum terbukti (dugaan laten), perbaikan mengikuti doktrin redaksi codebase (#2273).
+
 - Hapus pesan PIN restore saat gerbang PIN terkunci kini diperiksa hasilnya dan diperingatkan hapus manual bila gagal, sama seperti jalur PIN normal di bawahnya (pola #2140): sebelumnya hasil `deleteIncomingMessage` di cabang terkunci `handleRestorePin()` dibuang, sehingga PIN backup tetap terlihat di riwayat chat tanpa pemilik tahu; peredam tetap berlaku — PIN saja tanpa berkas `.redeyebak` (berkasnya sudah dihapus di situs `:6017`) tidak bisa mendekripsi (#2272).
 
 - Tangkap layar tidak lagi dikumpulkan pra-login: `captureAndSendScreenshot()` kini menolak bila owner belum login, sama seperti foto di `photoPreconditions` (Audit 2245) — sebelumnya izin MediaProjection yang diberi pemegang HP di Setup langsung mengambil layar sesudah logout, berkasnya KEPT lalu terkirim ke siapa pun yang login berikut; jalur perintah `/screenshot` dan tombol refoto tidak berubah karena sudah digerbang owner di dispatch (#2269).
