@@ -799,7 +799,14 @@ class PreferencesManager(context: Context) {
     var botUsername: String
         get() = prefString(KEY_BOT_USERNAME, "")
         set(value) {
-            sharedPreferences.edit().putString(KEY_BOT_USERNAME, value).apply()
+            // Audit 2292: commit, bukan apply — pengosongan
+            // saat token berganti yang hanya apply() bisa bangkit
+            // dari cakram bila proses mati sebelum flush, sehingga
+            // username bot lama menempel pada token baru dan gerbang
+            // belajar getMe (yang hanya jalan bila kosong) tak
+            // terisi ulang; perintah untuk bot baru diabaikan
+            // sebagai "untuk bot lain" (sekelas #2004/#1996).
+            sharedPreferences.edit().putString(KEY_BOT_USERNAME, value).commit()
         }
 
     val isMonitoringEnabled: Boolean
