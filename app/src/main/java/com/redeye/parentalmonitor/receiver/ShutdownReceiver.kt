@@ -37,11 +37,35 @@ class ShutdownReceiver : BroadcastReceiver() {
         try {
             try { com.redeye.parentalmonitor.data.PreferencesManager.refreshInstance(appContext) } catch (_: Exception) { }
             val prefs = com.redeye.parentalmonitor.data.PreferencesManager.getInstance(appContext)
-            if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring) {
+            // Audit 2279: jangan kumpulkan/kirim alert perangkat-mati pra-login —
+            // sesudah /logout, lokasi terakhir pemegang HP saat ini terkirim ke chat
+            // owner lama lewat kirimLangsung, atau terantre lalu dilepas ke siapa
+            // pun yang login berikut. Satu gerbang di sini menutup kirim langsung
+            // dan antrean sekaligus; alert saat login tak berubah.
+            if (prefs.isConfigured() && !prefs.userDisabledMonitoring && prefs.userConsentedMonitoring && !awaitingOwnerLogin(prefs)) {
                 kirimAlertMati(appContext, prefs)
             }
         } catch (e: Exception) {
             android.util.Log.e("ShutdownReceiver", "Alert perangkat-mati gagal", e)
+        }
+    }
+
+    // Audit 2279: gerbang pra-login jalur alert perangkat-mati — keputusan
+    // murni di OwnerAccess.awaitingLoginNoCache (diuji di OwnerAccessTest),
+    // sama seperti ownerLoginPending() di SendMessageWorker (#675) dan
+    // sendAlert A11yMonitor (#2271): PIN aktif tanpa owner berarti owner
+    // belum /login. Receiver ini tak punya cache kredensial seperti
+    // MonitoringService, jadi baca prefs langsung; gagal baca mengembalikan
+    // false (pola worker yang sama) — kirim langsung tetap mustahil saat itu
+    // karena token/chat ikut terbaca default kosong, dan antrean yang sempat
+    // ditulis ditahan worker sampai login berikut.
+    private fun awaitingOwnerLogin(prefs: com.redeye.parentalmonitor.data.PreferencesManager): Boolean {
+        return try {
+            com.redeye.parentalmonitor.utils.OwnerAccess.awaitingLoginNoCache(
+                prefs.ownerUserId, prefs.accessPin.isNotEmpty()
+            )
+        } catch (_: Exception) {
+            false
         }
     }
 

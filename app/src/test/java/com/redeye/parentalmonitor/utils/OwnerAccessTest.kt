@@ -50,4 +50,21 @@ class OwnerAccessTest {
         // Tanpa PIN sama sekali: terbuka (bukan pra-login).
         assertFalse(OwnerAccess.awaitingLogin(false, 0L, 0L, false))
     }
+
+    @Test
+    fun awaitingLoginNoCacheTerkunciBilaPinAktifTanpaOwner() {
+        // Audit 2279: sesudah /logout (PIN aktif, owner 0) —
+        // gerbang ShutdownReceiver menahan alert perangkat-mati.
+        assertTrue(OwnerAccess.awaitingLoginNoCache(0L, true))
+    }
+
+    @Test
+    fun awaitingLoginNoCacheLolosBilaSudahLoginAtauTanpaPin() {
+        // Owner sudah login: terbuka.
+        assertFalse(OwnerAccess.awaitingLoginNoCache(10L, true))
+        // Tanpa PIN sama sekali (pemasangan baru): terbuka,
+        // bukan pra-login.
+        assertFalse(OwnerAccess.awaitingLoginNoCache(0L, false))
+        assertFalse(OwnerAccess.awaitingLoginNoCache(10L, false))
+    }
 }

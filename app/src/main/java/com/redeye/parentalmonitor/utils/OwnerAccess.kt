@@ -10,6 +10,15 @@ object OwnerAccess {
         return ownerId != 0L && senderId == ownerId.toString()
     }
 
+    // Audit 2279: gerbang pra-login tanpa cache kredensial — komponen tanpa
+    // cache (ShutdownReceiver, seperti ownerLoginPending di worker #675 dan
+    // sendAlert A11yMonitor #2271) hanya bisa membaca prefs: PIN aktif tanpa
+    // owner berarti owner belum /login. Logika murni yang sama dengan cabang
+    // prefs di awaitingLogin(); diuji di OwnerAccessTest.
+    fun awaitingLoginNoCache(prefsOwnerId: Long, prefsPinActive: Boolean): Boolean {
+        return prefsOwnerId == 0L && prefsPinActive
+    }
+
     // Audit 2244: gerbang kirim pra-login, fail-closed.
     // Getter prefs menelan gagal baca dan mengembalikan
     // default (owner 0, PIN ""), sehingga gerbang berbasis
