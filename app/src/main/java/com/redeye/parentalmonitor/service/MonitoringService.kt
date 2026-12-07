@@ -6386,7 +6386,12 @@ class MonitoringService : Service() {
                 mapOf("chat_id" to chatId, "message_id" to messageId.toString())
             )
             if (!delMsgResp.isSuccessful) NetworkUtils.tutupBadanError(delMsgResp)
-            delMsgResp.isSuccessful
+            // Audit 2295: HTTP 2xx saja bukan bukti hapus — respons
+            // 200 {"ok":false} (proxy palsu/rusak) dulu dinilai
+            // terhapus, sehingga PIN/kode restore tertinggal di chat
+            // tanpa peringatan hapus manual di semua situs pemanggil
+            // (pola #2140/#2272 sudah memeriksa nilai kembali ini).
+            delMsgResp.isSuccessful && delMsgResp.body()?.ok == true
         } catch (_: Exception) {
             false
         }
