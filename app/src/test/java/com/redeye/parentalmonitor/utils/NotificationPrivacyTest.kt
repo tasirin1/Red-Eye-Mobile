@@ -129,6 +129,21 @@ class NotificationPrivacyTest {
     }
 
     @Test
+    fun masksFullwidthColonAndArabicCommaSeparatedCodes() {
+        // #2301: pemisah titik dua lebar penuh (U+FF1A) dan
+        // koma Arab (U+060C) dulu tak dikenal pola grup digit
+        // — residu #2290 yang terbukti probe.
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\uFF1A456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u060C456"))
+        assertEquals("Kode Anda ••••", NotificationPrivacy.mask("Kode Anda 12\uFF1A34\uFF1A56"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\uFF1A456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\u060C456"))
+        // Tanpa kata kunci pun gerbang menutup (issue #2136).
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\uFF1A456"))
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\u060C456"))
+    }
+
+    @Test
     fun masksHyphenGroupedAlphanumericCodes() {
         // #660: kode bergrup-strip membelah token jadi potongan 2 karakter
         // yang terlalu pendek untuk pola digit maupun token menyambung.
