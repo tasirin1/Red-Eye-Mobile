@@ -932,6 +932,15 @@ class PreferencesManager(context: Context) {
                     .putLong(KEY_CRED_ERROR_AT, 0L)
                     .putLong(KEY_CRED_ERROR_ELAPSED, 0L)
                     .remove(KEY_RESTORE_SECRET)
+                    // Audit 2293: residu #2266 — username bot
+                    // ikut dihapus di gelombang inti, bukan
+                    // bergantung pada gelombang 2 Setup yang
+                    // berjalan sesudah panggilan jaringan:
+                    // mati proses di antaranya menyisakan
+                    // username era lama untuk token baru dan
+                    // gerbang belajar getMe (yang hanya jalan
+                    // bila kosong) tak terisi ulang.
+                    .putString(KEY_BOT_USERNAME, "")
                 bumpCredentialGeneration(editor)
                 // Commit yang membersihkan kode pasangan
                 // terserialkan dengan ensureOwnerPairCode
