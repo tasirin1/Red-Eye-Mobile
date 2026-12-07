@@ -154,7 +154,13 @@ object Background {
                 // ikut terhitung menuju mode aman, padahal
                 // Exception yang setara hanya menggagalkan
                 // tugas itu sendiri.
-                android.util.Log.e("Background", "runCritical block failed (${e.javaClass.simpleName}): ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *secretsUntukRedaksi())}", e)
+                // Jejak diredaksi sebagai teks (issue #2285):
+                // argumen throwable mentah mencetak
+                // e.toString() tanpa redaksi sebagai baris
+                // pertama jejak di logcat.
+                val rahasia = secretsUntukRedaksi()
+                val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e), *rahasia)
+                android.util.Log.e("Background", "runCritical block failed (${e.javaClass.simpleName}): ${com.redeye.parentalmonitor.utils.Redact.token(e.message, *rahasia)}\n$jejak")
             }
         }
     }

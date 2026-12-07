@@ -79,4 +79,18 @@ class RedactTest {
         val token = "12345:" + "A".repeat(35)
         assertEquals("x *** y", Redact.token("x $token y"))
     }
+
+    @Test
+    fun jejakPengecualianBertokenDitopeng() {
+        // #2285: baris pertama jejak pengecualian adalah
+        // e.toString() — pesan mentah — jadi Redact.token
+        // harus menutup token di dalam teks jejak, bukan
+        // hanya di e.message.
+        val tok = "123456789:" + "A".repeat(40)
+        val jejak = "java.lang.RuntimeException: https://api.telegram.org/bot$tok/sendMessage\n\tat com.example.Foo.bar(Foo.java:10)"
+        val hasil = Redact.token(jejak, tok)
+        assertEquals(false, hasil.contains("A".repeat(10)))
+        assertEquals(true, hasil.contains("***"))
+        assertEquals(true, hasil.contains("at com.example.Foo.bar"))
+    }
 }
