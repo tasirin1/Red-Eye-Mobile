@@ -2,6 +2,7 @@ package com.redeye.parentalmonitor.network
 
 import com.google.gson.JsonElement
 import com.google.gson.annotations.SerializedName
+import okhttp3.CertificatePinner
 import okhttp3.ConnectionPool
 import okhttp3.ConnectionSpec
 import okhttp3.Dispatcher
@@ -250,6 +251,37 @@ private object SharedNet {
 // (IOException → gagal sementara di pemanggil),
 // bukan terkirim ke host lain. Semua ~50 situs
 // panggil saat ini memakai prefix tetap itu.
+// Audit 2238: certificate pinning untuk api.telegram.org
+// di ketiga klien. Tanpa pin, siapa pun yang memegang CA
+// yang dipercaya sistem (CA kompromi, MDM korporat yang
+// memasang CA sistem, perangkat ter-root) bisa memutus TLS
+// dan membaca/mengubah semua data monitoring serta mencuri
+// token bot dari URL. Pin adalah SHA-256 SPKI (SubjectPublicKeyInfo)
+// dari rantai live 2026-12-07, dicek dua cara independen
+// (ekstraksi DER + openssl dgst):
+// - PRIMER: intermediate GoDaddy TLS Intermediate CA DV - R1v1
+//   (berlaku s.d. 2040) — leaf api.telegram.org berganti tiap
+//   ~6 bulan di bawah intermediate yang sama, jadi perpanjangan
+//   leaf TIDAK mematahkan pin ini.
+// - CADANGAN: GoDaddy TLS Root CA - R1 (s.d. 2037) + Go Daddy Root
+//   Certificate Authority - G2 (s.d. 2037) — bila intermediate
+//   dirotasi di bawah root yang sama, rantai baru tetap cocok.
+// Leaf TIDAK di-pin (berakhir 2027-05-29): mem-pin leaf hanya
+// menambah beban rilis darurat tiap perpanjangan, tanpa menambah
+// keamanan di atas pin intermediate.
+// Fail-closed (bawaan OkHttp): rantai yang tak cocok → koneksi
+// gagal, tanpa fallback ke TLS tanpa pin. Rotasi di luar rantai
+// ini (GoDaddy ganti root) butuh rilis baru dengan pin baru —
+// itu disengaja: pin yang bisa diubah dari jarak jauh justru
+// mengalahkan tujuan pinning.
+private object TelegramPins {
+    val pinner = CertificatePinner.Builder()
+        .add("api.telegram.org", "sha256/Y1e/3DqsL/yWI4RIaJ4OfhLEW5JiJoNKFVF1AxFqkiA=")
+        .add("api.telegram.org", "sha256/gKjJIacZSuY6bbDnu13WF/rufps/FKwGIaqxRb5nKZA=")
+        .add("api.telegram.org", "sha256/Ko8tivDrEjiY90yGasP6ZpBU4jwXvHqVvQI0GS3GNdA=")
+        .build()
+}
+
 private object TelegramUrlGuard : Interceptor {
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
         val url = chain.request().url
@@ -267,6 +299,7 @@ object TelegramClient {
 
     private val okHttpClient = OkHttpClient.Builder()
         .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.COMPATIBLE_TLS))
+        .certificatePinner(TelegramPins.pinner)
         .dispatcher(Dispatcher().apply {
             maxRequests = 6
             maxRequestsPerHost = 4
@@ -303,6 +336,7 @@ object TelegramMediaClient {
 
     private val mediaOkHttp = OkHttpClient.Builder()
         .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.COMPATIBLE_TLS))
+        .certificatePinner(TelegramPins.pinner)
         .dispatcher(Dispatcher().apply {
             maxRequests = 4
             maxRequestsPerHost = 2
@@ -337,6 +371,7 @@ object TelegramMediaClient {
 object TelegramPollClient {
     private val pollOkHttp = OkHttpClient.Builder()
         .connectionSpecs(listOf(ConnectionSpec.MODERN_TLS, ConnectionSpec.COMPATIBLE_TLS))
+        .certificatePinner(TelegramPins.pinner)
         .dispatcher(Dispatcher().apply {
             maxRequests = 2
             maxRequestsPerHost = 2
