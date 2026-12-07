@@ -45,6 +45,24 @@ class AccessPinTest {
     }
 
     @Test
+    fun pinSamaTidakDianggapBerubah() {
+        // Audit 2265: banding string plaintext lawan hash tak
+        // pernah sama, jadi simpan ulang PIN yang sama selalu
+        // dianggap berubah — isChanged harus memakai verify.
+        val hashed = AccessPin.hash("123456")
+        assertFalse(AccessPin.isChanged(hashed, "123456"))
+        assertFalse(AccessPin.isChanged(hashed, " 123456 "))
+        assertTrue(AccessPin.isChanged(hashed, "123457"))
+        assertFalse(AccessPin.isChanged("123456", "123456"))
+        assertTrue(AccessPin.isChanged("123456", "123457"))
+        assertFalse(AccessPin.isChanged("", ""))
+        assertTrue(AccessPin.isChanged("", "123456"))
+        assertTrue(AccessPin.isChanged(hashed, ""))
+        // Hash yang sama persis (mis. dari cadangan) bukan perubahan.
+        assertFalse(AccessPin.isChanged(hashed, hashed))
+    }
+
+    @Test
     fun hashBerbedaTiapPanggilanKarenaSaltAcak() {
         val a = AccessPin.hash("123456")
         val b = AccessPin.hash("123456")

@@ -1067,7 +1067,11 @@ class SetupActivity : AppCompatActivity() {
         }
         val ownerOverride = restoreOwnerOverride(resolvedToken, resolvedChat)
         val storedOwner = try { prefs.ownerUserId } catch (_: Exception) { 0L }
-        val sensitive = resolvedPin != storedPin ||
+        // Audit 2265: PIN berubah dideteksi lewat verify,
+        // bukan banding string — PIN ketik (plaintext) tak
+        // pernah sama dengan hash tersimpan, jadi simpan ulang
+        // PIN yang sama sebelumnya selalu menuntut verifikasi.
+        val sensitive = com.redeye.parentalmonitor.utils.AccessPin.isChanged(storedPin, resolvedPin) ||
             resolvedToken != storedToken ||
             resolvedChat != storedChat ||
             (ownerOverride != null && ownerOverride != storedOwner)
@@ -1898,7 +1902,12 @@ class SetupActivity : AppCompatActivity() {
                     val storedChat = try { prefs.chatId } catch (_: Exception) { "" }
                     val ownerOverride = restoreOwnerOverride(token, chatId)
                     val storedOwner = try { prefs.ownerUserId } catch (_: Exception) { 0L }
-                    val sensitive = storedPin.isNotEmpty() && (token != storedToken || chatId != storedChat || accessPin != storedPin || (ownerOverride != null && ownerOverride != storedOwner))
+                    // Audit 2265: PIN berubah dideteksi lewat
+                    // verify, bukan banding string — PIN ketik
+                    // (plaintext) tak pernah sama dengan hash
+                    // tersimpan, jadi simpan ulang PIN yang sama
+                    // sebelumnya selalu menuntut verifikasi PIN.
+                    val sensitive = storedPin.isNotEmpty() && (token != storedToken || chatId != storedChat || com.redeye.parentalmonitor.utils.AccessPin.isChanged(storedPin, accessPin) || (ownerOverride != null && ownerOverride != storedOwner))
                     if (sensitive) {
                         verifyStoredAccessPin { persistTestedSettings(token, chatId, myTest, syncInterval, cameraInterval, accessPin) }
                     } else {

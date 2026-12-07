@@ -1982,15 +1982,27 @@ class PreferencesManager(context: Context) {
                 // boleh mengosongkan PIN lama.
                 val toStore = com.redeye.parentalmonitor.utils.AccessPin.forStorage(value)
                 if (value.isNotEmpty() && toStore.isEmpty()) return@synchronized
-                val editor = sharedPreferences.edit().putString(KEY_ACCESS_PIN, toStore)
-                if (value != accessPin) bumpCredentialGeneration(editor)
+                // Audit 2265: PIN berubah dideteksi lewat
+                // verify, bukan banding string — plaintext
+                // tak pernah sama dengan hash tersimpan, jadi
+                // simpan ulang PIN yang sama sebelumnya selalu
+                // menaikkan generasi dan menghapus kode pairing.
+                val pinChanged = com.redeye.parentalmonitor.utils.AccessPin.isChanged(accessPin, value)
                 // commit(), bukan apply() (issue #2150):
                 // PIN akses adalah keadaan keamanan (doktrin
                 // #1370) — apply() yang belum ter-flush saat
                 // proses mati membuat PIN lama bangkit dari
                 // cakram, sama seperti penulis kredensial lain
-                // yang semuanya commit().
-                editor.commit()
+                // yang semuanya commit(). Hasil commit
+                // diperiksa (audit 2265): commit yang gagal
+                // membiarkan PIN lama bangkit sesudah restart,
+                // jadi gagal dicoba sekali lagi lalu dicatat.
+                val committed = commitWithRetry { editor ->
+                    editor.putString(KEY_ACCESS_PIN, toStore)
+                    if (pinChanged) bumpCredentialGeneration(editor)
+                    editor
+                }
+                if (!committed) android.util.Log.w("PreferencesManager", "accessPin: commit gagal — PIN lama bisa bangkit sesudah restart")
             }
         }
 
@@ -3399,7 +3411,10 @@ class PreferencesManager(context: Context) {
                     // diam-diam diganti kosong.
                     val pinToStore = com.redeye.parentalmonitor.utils.AccessPin.forStorage(newAccessPin)
                     if (newAccessPin.isNotEmpty() && pinToStore.isEmpty()) return@synchronized false
-                    if (newAccessPin != accessPin) {
+                    // Audit 2265: PIN berubah dideteksi lewat
+                    // verify, bukan banding string — plaintext
+                    // tak pernah sama dengan hash tersimpan.
+                    if (com.redeye.parentalmonitor.utils.AccessPin.isChanged(accessPin, newAccessPin)) {
                         bumpCredentialGeneration(editor)
                         // PIN berubah ikut memutar kode
                         // pasangan (issue #2091): tautan

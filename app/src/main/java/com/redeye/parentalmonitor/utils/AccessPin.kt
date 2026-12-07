@@ -36,6 +36,17 @@ object AccessPin {
         return MessageDigest.isEqual(stored.toByteArray(Charsets.UTF_8), input.toByteArray(Charsets.UTF_8))
     }
 
+    // Audit 2265: deteksi "PIN berubah" — PIN input (plaintext)
+    // tak pernah sama string-nya dengan hash tersimpan, jadi
+    // banding string saja selalu menganggap PIN sama sebagai
+    // berubah. verify() menutupnya: hash lawan plaintext yang
+    // sama, dan PIN lama plaintext pra-migrasi lawan plaintext
+    // yang sama, sama-sama "tidak berubah"; "" lawan "" juga
+    // bukan perubahan (verify sendiri menolak "" dua arah).
+    fun isChanged(stored: String, provided: String): Boolean {
+        return stored != provided && !verify(stored, provided)
+    }
+
     // Hash ketat (issue #2248): awalan + iterasi + salt 16
     // byte hex + hash 32 byte hex. String mirip-hash yang
     // rusak ditolak — menerimanya akan menyimpan nilai yang
