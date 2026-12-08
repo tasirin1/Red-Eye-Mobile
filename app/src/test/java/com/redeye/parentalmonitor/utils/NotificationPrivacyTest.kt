@@ -144,6 +144,41 @@ class NotificationPrivacyTest {
     }
 
     @Test
+    fun masksZeroWidthJoinerSeparatedCodes() {
+        // #2309: keluarga zero-width selain U+200B dulu tak
+        // dikenal DIGIT_GROUPS — "123\u200C456" (dan \u200D/
+        // \uFEFF/\u00AD) lolos gerbang shouldMask tanpa kata
+        // kunci, padahal mask() menutupnya via SHORT_DIGIT_CODE.
+        // Residu #2301: klaim "himpunan lengkap mengikuti #845"
+        // salah untuk keluarga ini — ZERO_WIDTH_REGEX di
+        // MonitoringService mengenal kelimanya.
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u200C456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u200D456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\uFEFF456"))
+        assertEquals("Kode verifikasi Anda ••••", NotificationPrivacy.mask("Kode verifikasi Anda 123\u00AD456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\u200C456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\u200D456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\uFEFF456"))
+        assertTrue(NotificationPrivacy.hasCode("kode 123\u00AD456"))
+        // Tanpa kata kunci pun gerbang menutup (issue #2136).
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\u200C456"))
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\u200D456"))
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\uFEFF456"))
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\u00AD456"))
+        // Kontrol: U+200B dan spasi biasa sudah dikenal (#2290).
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123\u200B456"))
+        assertTrue(NotificationPrivacy.shouldMask("Transfer berhasil, ref 123 456"))
+        // Lapisan kedua: grup campuran berpisah zero-width
+        // (GROUPED_CODES_SPACED dulu hanya kenal \u200B).
+        assertTrue(NotificationPrivacy.shouldMask("AB12\u200CCD34\u200CEF56"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12\u200DCD34\u200DEF56"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12\uFEFFCD34\uFEFFEF56"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12\u00ADCD34\u00ADEF56"))
+        assertEquals("Kode Anda ••••", NotificationPrivacy.mask("Kode Anda AB12\u200CCD34\u200CEF56"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12\u200BCD34\u200BEF56"))
+    }
+
+    @Test
     fun masksGroupedAlphanumericCodesWithoutOtpKeyword() {
         // #2308: gerbang shouldMask dulu hanya mengenal kata kunci
         // OTP atau grup digit — kode bergrup tanpa kata kunci

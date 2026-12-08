@@ -35,9 +35,14 @@ object NotificationPrivacy {
     // Titik dua lebar penuh dan koma Arab ditambahkan pada
     // issue #2301: "123\uFF1A456" dan "123\u060C456" dulu
     // lolos karena kedua pemisah #845 ini belum dikenal —
-    // residu #2290 yang terbukti probe. Kini himpunan
-    // pemisah DIGIT_GROUPS lengkap mengikuti #845.
-    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,\\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B\\uFF1A\\u060C./:\\n\\r_-]*\\d){3,}(?![ ,\\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B\\uFF1A\\u060C./:\\n\\r_-]*\\d)")
+    // residu #2290 yang terbukti probe.
+    // Keluarga zero-width dilengkapi pada issue #2309:
+    // "123\u200C456" (dan \u200D/\uFEFF/\u00AD) dulu lolos
+    // karena dari keluarga ini hanya \u200B yang dikenal —
+    // klaim lama "himpunan lengkap mengikuti #845" salah
+    // untuk keluarga ini. Kini keempatnya masuk, menyamai
+    // ZERO_WIDTH_REGEX di MonitoringService.
+    private val DIGIT_GROUPS = Regex("(?<!\\d)\\d(?:[ ,\\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B\\u200C\\u200D\\uFEFF\\u00AD\\uFF1A\\u060C./:\\n\\r_-]*\\d){3,}(?![ ,\\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B\\u200C\\u200D\\uFEFF\\u00AD\\uFF1A\\u060C./:\\n\\r_-]*\\d)")
     // Batas atas diperlonggar ke 64 (issue #2229):
     // {4,16} lama meloloskan token campuran 17+ aksara
     // UTUH karena lookahead melarang kecocokan parsial.
@@ -75,7 +80,11 @@ object NotificationPrivacy {
     // huruf+angka (AB12 CD34 EF56) — grup murni berspasi (alamat
     // "RT 04 RW 05", "AB 12 CD 34") sengaja tidak ditopeng (issue #694).
     // Pemisah diperluas ke spasi Unicode/tab/NBSP (issue #2290).
-    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})(?:[ \\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B](?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})){2,7}(?![\\p{L}\\p{N}])")
+    // Keluarga zero-width dilengkapi pada issue #2309:
+    // grup campuran berpisah \u200C/\u200D/\uFEFF/\u00AD
+    // dulu lolos gerbang karena hanya \u200B yang dikenal — residu #2309
+    // yang sama seperti DIGIT_GROUPS; kini menyamai ZERO_WIDTH_REGEX.
+    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})(?:[ \\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B\\u200C\\u200D\\uFEFF\\u00AD](?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})){2,7}(?![\\p{L}\\p{N}])")
 
     fun isOtp(text: String): Boolean = OTP_PATTERN.containsMatchIn(text)
 
