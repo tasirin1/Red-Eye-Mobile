@@ -98,6 +98,48 @@ class RedactTest {
     }
 
     @Test
+    fun tokenTerbelahTigaKaliDitopeng() {
+        // #2306: belahan 3x spasi/tab (4 segmen) — ekor standar
+        // 35 aksara lolos UTUH sebelum perbaikan ini.
+        // Nilai token di bawah adalah KONTROL UJI SINTETIS
+        // (bukan kredensial) dan ditandai penanda contoh
+        // terdokumentasi gerbang (CONTOH-TOKEN-MULAI/SELESAI,
+        // issue #1530) agar pemindai token tak menuduhnya token asli.
+        // CONTOH-TOKEN-MULAI
+        assertEquals("url ***", Redact.token("url 123456:AbC-DEF123 4ghIkl-zyx 57W2v1u123 ew112"))
+        // Ekor panjang 60 aksara belah 3x ikut tertutup penuh
+        // (segmen lanjutan mirip-token), bukan bocor sebagian.
+        val seg = "A".repeat(15)
+        assertEquals("url ***", Redact.token("url 123456789:$seg $seg $seg $seg"))
+        assertEquals("url ***", Redact.token("url 123456789:$seg\t$seg\t$seg\t$seg"))
+        // Bentuk ter-encode + tab sesudah pemisah.
+        assertEquals("url ***", Redact.token("url 123456789%3A\t$seg $seg $seg $seg"))
+        assertEquals("url ***", Redact.token("url 123456:\tAbC-DEF123 4ghIkl-zyx 57W2v1u123 ew112"))
+        // Kata biasa sesudah token tetap utuh.
+        assertEquals("url *** ok", Redact.token("url 123456789:$seg $seg $seg $seg ok"))
+        assertEquals("url *** Hello", Redact.token("url 123456:AbC-DEF123 4ghIkl-zyx 57W2v1u123 ew112 Hello"))
+        // Prosa "digits:" di depan tak boleh menelan token berikut.
+        assertEquals(
+            "Error 12345: request failed for bot ***",
+            Redact.token("Error 12345: request failed for bot 123456:AbC-DEF123 4ghIkl-zyx 57W2v1u123 ew112")
+        )
+        // CONTOH-TOKEN-SELESAI
+        // Kalimat jinak berbelah banyak tetap utuh.
+        assertEquals(
+            "Error 12345: Jakarta Bandung Surabaya Medan Semarang Yogyakarta Denpasar Makassar",
+            Redact.token("Error 12345: Jakarta Bandung Surabaya Medan Semarang Yogyakarta Denpasar Makassar")
+        )
+        assertEquals(
+            "12345: satu dua tiga empat lima enam tujuh delapan sembilan sepuluh",
+            Redact.token("12345: satu dua tiga empat lima enam tujuh delapan sembilan sepuluh")
+        )
+        assertEquals(
+            "12345: 1234 5678 9012 3456 7890 1234 5678 9012 3456",
+            Redact.token("12345: 1234 5678 9012 3456 7890 1234 5678 9012 3456")
+        )
+    }
+
+    @Test
     fun rahasiaBukanAngkaDigantiMentah() {
         assertEquals("***", Redact.token("a:b", "a:b"))
     }

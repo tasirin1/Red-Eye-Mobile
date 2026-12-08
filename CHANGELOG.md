@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Fixed
+
+- Token yang terbelah tiga kali atau lebih spasi/tab kini ikut tertopeng oleh `Redact.token`: sebelumnya `TOKEN_BELAH_SPASI` hanya merapatkan sampai dua belahan tambahan, sehingga token bot standar (ekor tepat 35 aksara) yang terbelah 3x lolos UTUH, dan ekor panjang bocor sebagian — kini belahan tak dibatasi jumlahnya; tiga segmen ekor pertama tetap memakai aturan lama #2302, segmen ke-4+ hanya ditutup bila rapatnya token sejati (ekor 35+ mengandung digit dan huruf besar/`-`/`_`), dan segmen lanjutan yang mirip-token ikut ditutup agar ekor panjang tak bocor sebagian. Kalimat jinak berbelah banyak (kata huruf kecil, kata kapital tanpa digit, kode digit tanpa huruf besar) tetap dibiarkan; kata biasa sesudah token ("ok", "Hello") tetap utuh; prosa "digits:" di depan tak lagi menelan kepala token berikut (segmen posesif + lookahead negatif `:`/`%3A`). Batas: ekor token yang butuh 4+ segmen ekor untuk mencapai 35 aksara dan tanpa digit sama sekali (~0,2% ekor acak) tetap lolos. Dikunci tes di `RedactTest.tokenTerbelahTigaKaliDitopeng` (#2306).
+
 ## [1.6.724] - 2026-12-07
 
 ### Fixed

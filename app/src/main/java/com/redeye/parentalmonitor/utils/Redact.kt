@@ -12,18 +12,27 @@ object Redact {
     // dibiarkan agar log tetap bisa didiagnosis.
     private val CHAT_ID_FALLBACK = Regex("-100[0-9]{9,10}(?![0-9])|(?<![0-9])[0-9]{9,10}(?![0-9])")
     private val LINE_SPLIT = Regex("(?<=[A-Za-z0-9_:-])\r?\n(?=[A-Za-z0-9_:-])")
-    // Token terbelah SATU spasi/tab (issue #2289, residu pola
-    // #724): belahan baris-baru sudah ditutup LINE_SPLIT di atas,
-    // tapi belahan spasi/tab lolos kedua lintasan — kepala dan
-    // ekor tampil terpisah. Alternatif pertama menutup belahan
-    // ekor sesudah ':' (termasuk tepat sesudah ':'), alternatif
-    // kedua belahan tepat sebelum ':', alternatif ketiga belahan
-    // di kepala digit. Hanya DUA
-    // belahan yang ditutup (issue #2302): kalimat jinak "12345: kata kata ..."
-    // yang dirampatkan mencapai 35 aksara sengaja dibiarkan agar
-    // teks diagnosis tak ikut tertutup, dan token terbelah tiga
-    // kali atau lebih tetap menjadi residu.
-    private val TOKEN_BELAH_SPASI = Regex("[0-9]{5,15}[ \t]*(?::|(?i:%3A))[ \t]*[A-Za-z0-9_-]{0,34}(?:[ \t]+[A-Za-z0-9_-]+){1,2}|[0-9]{5,15}[ \t]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}|[0-9]+[ \t]+[0-9]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}")
+    // Token terbelah spasi/tab (issue #2289, #2302, #2306): belahan
+    // baris-baru sudah ditutup LINE_SPLIT di atas, tapi belahan
+    // spasi/tab lolos kedua lintasan — kepala dan ekor tampil
+    // terpisah. Alternatif pertama menutup belahan ekor sesudah ':'
+    // (termasuk tepat sesudah ':'), alternatif kedua belahan tepat
+    // sebelum ':', alternatif ketiga belahan di kepala digit.
+    // Belahan tak dibatasi jumlahnya (issue #2306): pembatasnya
+    // bukan jumlah segmen melainkan aturan ketat di
+    // samarkanTokenBelahSpasi — tiga segmen ekor pertama memakai
+    // aturan lama #2302, segmen ke-4+ hanya ditutup bila rapatnya
+    // token sejati (ekor 35+ mengandung digit dan huruf besar /
+    // '-' / '_'), agar kalimat jinak berbelah banyak ("12345: kata
+    // kata ...") yang dirampatkan mencapai 35 aksara tetap dibiarkan
+    // dan teks diagnosis tak ikut tertutup. Segmen memakai kuantifier
+    // posesif + lookahead negatif (':' / '%3A'): tanpa itu, match
+    // raksasa menelan kepala digit token berikut ("Error 12345:
+    // request failed for bot 123456:AAA ..." — kepala "123456"
+    // ikut termakan sehingga token berikut lolos); backtracking
+    // biasa akan mengalahkan lookahead, jadi segmen tak boleh
+    // menyerahkan kembali aksaranya.
+    private val TOKEN_BELAH_SPASI = Regex("[0-9]{5,15}[ \t]*(?::|(?i:%3A))[ \t]*[A-Za-z0-9_-]{0,34}(?:[ \t]+[A-Za-z0-9_-]++(?!(?::|(?i:%3A)))){1,}|[0-9]{5,15}[ \t]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}|[0-9]+[ \t]+[0-9]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}")
     private val SPASI_TAB = Regex("[ \t]+")
     // PIN plaintext berlabel (issue #2287): accessPin tersimpan
     // sejak #2248 berupa hash PBKDF2, jadi replace literal
@@ -51,6 +60,33 @@ object Redact {
         }
     }
 
+    // Audit 2306: rapat (bentuk tanpa spasi/tab) adalah token sejati
+    // bila cocok TOKEN_FALLBACK DAN ekornya mengandung digit dan
+    // (huruf besar / '-' / '_') — kalimat jinak (kata-kata huruf
+    // kecil, atau kata kapital tanpa digit, atau kode digit tanpa
+    // huruf besar) gagal di salah satu sisi. Batas: ekor token tanpa
+    // digit sama sekali (~0,2% ekor acak) tetap lolos.
+    private fun rapatAdalahToken(rapat: String): Boolean {
+        val cocok = TOKEN_FALLBACK.find(rapat) ?: return false
+        val utuh = cocok.value
+        val iTitikDua = utuh.indexOf(':')
+        val ekor = if (iTitikDua >= 0) utuh.substring(iTitikDua + 1) else {
+            val iPersen = utuh.indexOf("%3A", ignoreCase = true)
+            if (iPersen < 0) return false else utuh.substring(iPersen + 3)
+        }
+        return ekor.any { it.isDigit() } && ekor.any { it.isUpperCase() || it == '-' || it == '_' }
+    }
+
+    // Audit 2306: segmen lanjutan token — sesudah awalan token
+    // ketemu, segmen berikut ikut ditutup selama mirip-token, agar
+    // ekor panjang tak bocor sebagian. Kata biasa ("ok", "Hello",
+    // "password", "Yogyakarta") bukan mirip-token: tanpa digit dan
+    // tanpa '-'/'_', dan huruf besarnya pendek.
+    private fun segmenLanjutanToken(segmen: String): Boolean {
+        if (segmen.any { it.isDigit() || it == '-' || it == '_' }) return true
+        return segmen.length >= 12 && segmen.any { it.isUpperCase() }
+    }
+
     // Audit 2289: rapatkan calon token terbelah spasi/tab lalu
     // cocokkan ulang ke TOKEN_FALLBACK — hanya ditopeng bila
     // bentuk rapatnya memang token (ekor 35+ aksara), bila tidak
@@ -62,23 +98,59 @@ object Redact {
     // sesudah token, tes #2289) dibiarkan utuh. Menutup
     // seluruh match sekaligus terbukti memakan kata itu
     // (CI merah: tokenTerbelahSpasiAtauTabDitopeng :62).
+    // Audit 2306: belahan ke-4+ ditutup dengan aturan ketat
+    // (rapatAdalahToken) dan segmen lanjutan yang mirip-token
+    // ikut ditutup; batas segmen ekor dihitung dari segmen ekor
+    // (bagian sesudah pemisah), bukan indeks segmen mentah —
+    // spasi/tab sesudah pemisah menggeser indeks (mis.
+    // "123456789%3A\tAAA ..." — segmen kepala kosong).
     private fun samarkanTokenBelahSpasi(teks: String): String {
         return TOKEN_BELAH_SPASI.replace(teks) { cocok ->
             val utuh = cocok.value
             val rapat = StringBuilder()
             var ujung = 0
             var ketemu = false
+            var ketemuPemisah = false
+            var ekorSegmen = 0
             for (segmen in SPASI_TAB.split(utuh)) {
                 val awal = utuh.indexOf(segmen, ujung)
                 if (awal < 0) break
+                val iTitikDua = segmen.indexOf(':')
+                val sesudah = if (iTitikDua >= 0) iTitikDua + 1 else {
+                    val iPersen = segmen.indexOf("%3A", ignoreCase = true)
+                    if (iPersen < 0) -1 else iPersen + 3
+                }
+                if (!ketemuPemisah && sesudah >= 0) {
+                    ketemuPemisah = true
+                    if (segmen.substring(sesudah).isNotEmpty()) ekorSegmen++
+                } else if (ketemuPemisah) {
+                    ekorSegmen++
+                }
                 rapat.append(segmen)
                 ujung = awal + segmen.length
-                if (TOKEN_FALLBACK.containsMatchIn(rapat.toString())) {
+                val cocokToken = if (ekorSegmen >= 4) rapatAdalahToken(rapat.toString())
+                    else TOKEN_FALLBACK.containsMatchIn(rapat.toString())
+                if (cocokToken) {
                     ketemu = true
                     break
                 }
             }
-            if (!ketemu) utuh else "***" + utuh.substring(ujung)
+            if (!ketemu) utuh else {
+                // Telan segmen lanjutan yang mirip-token; berhenti
+                // di kata biasa pertama.
+                var akhir = ujung
+                while (true) {
+                    var i = akhir
+                    while (i < utuh.length && (utuh[i] == ' ' || utuh[i] == '\t')) i++
+                    if (i == akhir) break
+                    var j = i
+                    while (j < utuh.length && (utuh[j] in 'A'..'Z' || utuh[j] in 'a'..'z' || utuh[j].isDigit() || utuh[j] == '-' || utuh[j] == '_')) j++
+                    if (j == i) break
+                    if (!segmenLanjutanToken(utuh.substring(i, j))) break
+                    akhir = j
+                }
+                "***" + utuh.substring(akhir)
+            }
         }
     }
 
