@@ -215,9 +215,7 @@ class PreferencesManager(context: Context) {
                     // penghapusan lebih aman daripada kehilangan
                     // kredensial) tetap berlaku: yang hilang
                     // hanyalah penghapusan yang memang diminta.
-                    val merged = HashMap(firstTarget)
-                    merged.putAll(cur)
-                    merged.keys.removeAll(removed - cur.keys)
+                    val merged = com.redeye.parentalmonitor.utils.UpgradeMerge.merge(firstTarget, cur, removed)
                     if (!syncPrefsInto(mem, fresh, merged)) return UpgradeResult.FAILED
                     val after: Map<String, Any?> = try { HashMap(mem?.all ?: emptyMap<String, Any?>()) } catch (_: Exception) { emptyMap<String, Any?>() }
                     val freshNow: Map<String, Any?> = try { HashMap(fresh.all) } catch (_: Exception) { emptyMap<String, Any?>() }
@@ -1894,7 +1892,7 @@ class PreferencesManager(context: Context) {
     var restoreConfirmedJson: String
         get() = prefString(KEY_RESTORE_CONFIRMED_JSON, "")
         set(value) {
-            if (value.isNotEmpty() && !storageEncrypted) return
+            if (!com.redeye.parentalmonitor.utils.RestoreRules.canWriteRecord(value, storageEncrypted)) return
             sharedPreferences.edit().putString(KEY_RESTORE_CONFIRMED_JSON, value).commit()
         }
 

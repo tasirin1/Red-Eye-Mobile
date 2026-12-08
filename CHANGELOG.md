@@ -12,6 +12,10 @@
 
 - Jejak throwable di 13 situs `Log.e`/`Log.w` kini diredaksi sebagai teks (pola #2285/#2303): `AdminReceiver` (alert admin), `ShutdownReceiver` (2 situs alert perangkat-mati), `TimeChangeReceiver`, `BootReceiver`, `BootRestartWorker` (4 situs: `doWork` + 3 tangkapan start layanan), dan `Liveness` (4 situs) — sebelumnya throwable mentah diserahkan sebagai argumen ketiga, sehingga `Log.e`/`Log.w` mencetak `e.toString()` + jejak mentah tanpa redaksi di logcat. Kini `Log.getStackTraceString(e)` diredaksi lewat `Redact.token` dan ditempel sebagai teks bersama `e.message` yang ikut diredaksi; argumen throwable mentah dihapus. Dua interpolasi `e.message` tanpa redaksi (`PackageChangeReceiver` klaim dedupe, `BootRestartWorker` `setForeground`) ikut dibungkus `Redact.token`. Perbaikan defensif (produsen pengecualian ber-rahasia di jalur-jalur ini tak terbukti — kelas #2303). Tanpa tes pengunci baru: redaksi log hidup di receiver/worker/utils (butuh Android; `app/src/test` tanpa Robolectric/Mockito, pola #2305) dan `Redact.token` sendiri sudah dikunci `RedactTest` (#2310).
 
+### Added
+
+- Aturan gabung upgrade penyimpanan #2253 dan gerbang tulis catatan restore volatile #2304 kini dikunci tes JVM: logika murni diekstrak tanpa mengubah perilaku — `UpgradeMerge.merge()` dari `PreferencesManager.attemptUpgradeToPersistent()` (isi store lama selamat per kunci, jepretan volatile menang per kunci, penghapusan volatile yang tercatat ikut dibuang kecuali ditulis lagi; disamakan 20.000 kasus acak dengan kode inline lama) dikunci di `UpgradeMergeTest`, dan `RestoreRules.canWriteRecord()` dari setter `restoreConfirmedJson` (tulisan tak-kosong digerbang saat volatile, pengosongan selalu lolos) dikunci di `RestoreRulesTest`. Batas: yang terkunci baru aturannya — titik panggil di `PreferencesManager` (baris `if` gerbang, jalur commit, `saveRestoreConfirmed`, `putCredentialState`, `clearCredentialCoreSync`) dan `MessageQueue` tetap tak teruji JVM karena butuh Context/SharedPreferences Android; penguncian penuh butuh Robolectric — #2311 tetap terbuka sebagai residu.
+
 ## [1.6.724] - 2026-12-07
 
 ### Fixed

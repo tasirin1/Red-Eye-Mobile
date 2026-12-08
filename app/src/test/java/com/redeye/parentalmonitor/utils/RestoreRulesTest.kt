@@ -65,4 +65,16 @@ class RestoreRulesTest {
     fun ownerFallbackChatNolNolMemakaiOwnerLama() {
         assertEquals(7L, RestoreRules.ownerFallback(0L, "0000", 7L))
     }
+
+    @Test
+    fun canWriteRecordMenggerbangTulisanTakKosongSaatVolatile() {
+        assertTrue(RestoreRules.canWriteRecord("{\"token\":\"x\"}", true))
+        assertFalse(RestoreRules.canWriteRecord("{\"token\":\"x\"}", false))
+    }
+
+    @Test
+    fun canWriteRecordPengosonganSelaluLolos() {
+        assertTrue(RestoreRules.canWriteRecord("", false))
+        assertTrue(RestoreRules.canWriteRecord("", true))
+    }
 }

@@ -27,4 +27,12 @@ object RestoreRules {
         if (backupOwner > 0L) return OwnerOutcome.FROM_BACKUP
         return if (targetOwner == oldOwner) OwnerOutcome.KEPT else OwnerOutcome.FROM_CHAT
     }
+
+    // Gerbang volatile catatan restore (issue #2304, pola #2291),
+    // diekstrak dari PreferencesManager agar terkunci uji (pola
+    // #977/#1673): hanya tulisan tak-kosong yang digerbang —
+    // pengosongan ("") adalah pembersihan catatan dan harus
+    // selalu lolos, kalau tidak catatan basi tak bisa dihapus
+    // selama volatile.
+    fun canWriteRecord(json: String, encrypted: Boolean): Boolean = json.isEmpty() || encrypted
 }
