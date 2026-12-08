@@ -144,6 +144,39 @@ class NotificationPrivacyTest {
     }
 
     @Test
+    fun masksGroupedAlphanumericCodesWithoutOtpKeyword() {
+        // #2308: gerbang shouldMask dulu hanya mengenal kata kunci
+        // OTP atau grup digit — kode bergrup tanpa kata kunci
+        // ("AB-12-CD-34", "AB12 CD34 EF56") tak memicu penopengan
+        // padahal mask() sudah menutupnya sejak #660/#694.
+        // Tes ini mengunci hasGroupedCode()/isMixedCode() baru
+        // lewat API publik hasCode()/shouldMask()/mask().
+        assertTrue(NotificationPrivacy.shouldMask("AB-12-CD-34"))
+        assertTrue(NotificationPrivacy.shouldMask("Here is AB-12-CD-34"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12 CD34 EF56"))
+        assertTrue(NotificationPrivacy.hasCode("AB-12-CD-34"))
+        assertTrue(NotificationPrivacy.hasCode("AB12 CD34 EF56"))
+        // Lapisan kedua: pemisah U+FF1A/U+060C dulu tak dikenal
+        // pola grup sama sekali — "AB12：CD34" lolos dari mask().
+        assertTrue(NotificationPrivacy.shouldMask("AB12：CD34"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12،CD34"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12：CD34：EF56"))
+        assertTrue(NotificationPrivacy.hasCode("AB12：CD34"))
+        assertEquals("••••", NotificationPrivacy.mask("AB12：CD34"))
+        assertEquals("••••", NotificationPrivacy.mask("AB12،CD34"))
+        assertEquals("••••", NotificationPrivacy.mask("AB12：CD34：EF56"))
+        assertEquals("Kode Anda ••••", NotificationPrivacy.mask("Kode Anda AB12：CD34"))
+        // Kontrol jinak: dua grup pemisah biasa bukan kode,
+        // grup huruf-saja bukan kode, alamat berspasi bukan kode.
+        assertFalse(NotificationPrivacy.shouldMask("AB-12"))
+        assertFalse(NotificationPrivacy.shouldMask("HEMAT-50"))
+        assertFalse(NotificationPrivacy.shouldMask("AB：CD"))
+        assertFalse(NotificationPrivacy.shouldMask("AB-CD-EF"))
+        assertEquals("Kode promo HEMAT-50", NotificationPrivacy.mask("Kode promo HEMAT-50"))
+        assertEquals("AB：CD", NotificationPrivacy.mask("AB：CD"))
+    }
+
+    @Test
     fun masksHyphenGroupedAlphanumericCodes() {
         // #660: kode bergrup-strip membelah token jadi potongan 2 karakter
         // yang terlalu pendek untuk pola digit maupun token menyambung.

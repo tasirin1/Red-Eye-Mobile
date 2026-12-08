@@ -56,7 +56,21 @@ object NotificationPrivacy {
     // (AB-12-CD-34-EF-56) tertopeng sebagian dan ekornya
     // bocor utuh karena lookahead akhir tak melarang
     // tanda hubung sesudah grup ke-4.
-    private val GROUPED_CODES = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,8}(?:[-._:][\\p{L}\\p{N}]{2,8}){2,7}(?![\\p{L}\\p{N}])")
+    // Titik dua lebar penuh dan koma Arab ditambahkan pada
+    // issue #2308: "AB12：CD34：EF56" dulu lolos dari mask()
+    // sekalipun karena kedua pemisah #2301 ini belum dikenal
+    // pola grup — residu #2301 di level pola grup.
+    private val GROUPED_CODES = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,8}(?:[-._:\\uFF1A\\u060C][\\p{L}\\p{N}]{2,8}){2,7}(?![\\p{L}\\p{N}])")
+    // Kode bergrup DUA segmen dengan pemisah lebar penuh /
+    // koma Arab saja (issue #2308): "AB12：CD34" hanya punya
+    // 2 grup sehingga GROUPED_CODES ({2,7} pengulangan =
+    // minimal 3 grup) tak pernah cocok — lolos dari mask()
+    // sekalipun. Dua grup dengan pemisah biasa sengaja tetap
+    // bukan kode ("HEMAT-50", "AB-12" — kontrol #660): yang
+    // dibuka di sini hanya pemisah yang praktis tak pernah
+    // muncul di teks biasa, dan saringan campuran huruf+angka
+    // di mask()/hasGroupedCode() tetap berlaku.
+    private val GROUPED_CODES_TWO = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,8}[\\uFF1A\\u060C][\\p{L}\\p{N}]{2,8}(?![\\p{L}\\p{N}])")
     // Varian pemisah spasi hanya untuk grup yang SETIAP grupnya campuran
     // huruf+angka (AB12 CD34 EF56) — grup murni berspasi (alamat
     // "RT 04 RW 05", "AB 12 CD 34") sengaja tidak ditopeng (issue #694).
@@ -65,22 +79,54 @@ object NotificationPrivacy {
 
     fun isOtp(text: String): Boolean = OTP_PATTERN.containsMatchIn(text)
 
-    fun hasCode(text: String): Boolean = DIGIT_GROUPS.containsMatchIn(text)
+    // Saringan yang sama dengan lambda di mask(): pola grup
+    // hanya dihitung kode bila gabungan alfanumeriknya
+    // campuran huruf+angka — grup huruf-saja ("AB-CD-EF")
+    // atau digit-saja ("12-34-56", sudah ditutup
+    // DIGIT_GROUPS) bukan kode bergrup di sini.
+    private fun isMixedCode(matchValue: String, minLength: Int): Boolean {
+        val alnum = matchValue.filter { it.isLetterOrDigit() }
+        return alnum.length >= minLength && alnum.any { it.isLetter() } && alnum.any { it.isDigit() }
+    }
+
+    // Kode alfanumerik bergrup (issue #2308): GROUPED_CODES /
+    // GROUPED_CODES_SPACED / GROUPED_CODES_TWO hanya dipakai
+    // di dalam mask() sehingga kode bergrup tanpa kata kunci
+    // tak pernah memicu gerbang shouldMask — kini gerbang
+    // ikut mengenalnya, dengan saringan yang sama seperti
+    // mask() supaya kalimat jinak tak ikut tertutup.
+    private fun hasGroupedCode(text: String): Boolean =
+        GROUPED_CODES.findAll(text).any { isMixedCode(it.value, 6) } ||
+            GROUPED_CODES_SPACED.containsMatchIn(text) ||
+            GROUPED_CODES_TWO.findAll(text).any { isMixedCode(it.value, 4) }
+
+    fun hasCode(text: String): Boolean = DIGIT_GROUPS.containsMatchIn(text) || hasGroupedCode(text)
 
     // Keputusan penopengan (issue #2136): dulu hanya kata kunci OTP yang
     // memicu penopengan, sehingga kode bank tanpa kata kunci (mis.
     // "Transfer berhasil, ref 123456") terkirim utuh. Kini pola kode
     // (grup digit) pun memicu — konsekuensi yang diterima: angka mirip
     // kode di pesan biasa ikut tertopeng (arah aman privasi).
+    // Issue #2308: kode alfanumerik bergrup tanpa kata kunci
+    // ("AB-12-CD-34", "AB12 CD34 EF56") kini ikut memicu
+    // lewat hasGroupedCode() — mask() sudah menutupnya sejak
+    // #660/#694, hanya gerbangnya yang belum mengenalnya.
     fun shouldMask(text: String): Boolean = isOtp(text) || hasCode(text)
 
     private val MASK_TOKEN = "••••"
 
     fun mask(text: String): String {
+        // Urutan sengaja: GROUPED_CODES (3+ grup) dulu supaya
+        // "AB12：CD34：EF56" tertutup satu token utuh — bila
+        // GROUPED_CODES_TWO jalan duluan, ia menutup dua grup
+        // pertama dan sisanya jadi token kedua ("••••：••••").
         val groupedMasked = GROUPED_CODES_SPACED.replace(
-            GROUPED_CODES.replace(text) { match ->
-                val alnum = match.value.filter { it.isLetterOrDigit() }
-                if (alnum.length >= 6 && alnum.any { it.isLetter() } && alnum.any { it.isDigit() }) MASK_TOKEN else match.value
+            GROUPED_CODES_TWO.replace(
+                GROUPED_CODES.replace(text) { match ->
+                    if (isMixedCode(match.value, 6)) MASK_TOKEN else match.value
+                }
+            ) { match ->
+                if (isMixedCode(match.value, 4)) MASK_TOKEN else match.value
             },
             MASK_TOKEN
         )
