@@ -458,7 +458,8 @@ class BootReceiver : BroadcastReceiver() {
             ServiceStart.startForeground(context, serviceIntent)
             true
         } catch (e: Exception) {
-            android.util.Log.w("BootReceiver", "Service start blocked after reboot, will retry via worker", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.w("BootReceiver", "Service start blocked after reboot, will retry via worker: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             false
         }
     }

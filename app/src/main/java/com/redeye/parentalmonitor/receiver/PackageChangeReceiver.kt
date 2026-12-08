@@ -100,7 +100,7 @@ class PackageChangeReceiver : BroadcastReceiver() {
             try {
                 prefs.claimPackageEvent(action, pkg, System.currentTimeMillis())
             } catch (e: Exception) {
-                android.util.Log.w("PackageChangeReceiver", "Klaim dedupe peristiwa paket gagal: ${e.message}")
+                android.util.Log.w("PackageChangeReceiver", "Klaim dedupe peristiwa paket gagal: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}")
                 false
             }
         }

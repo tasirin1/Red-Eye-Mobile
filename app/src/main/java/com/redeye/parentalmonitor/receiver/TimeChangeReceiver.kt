@@ -36,7 +36,8 @@ class TimeChangeReceiver : BroadcastReceiver() {
             try {
                 Liveness.handleWakeUp(appContext, fromAlarm = false, penandaWaktu = true)
             } catch (e: Exception) {
-                android.util.Log.e("TimeChangeReceiver", "Liveness wake-up failed", e)
+                val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+                android.util.Log.e("TimeChangeReceiver", "Liveness wake-up failed: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             }
         }
     }

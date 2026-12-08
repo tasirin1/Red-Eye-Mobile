@@ -46,7 +46,8 @@ class ShutdownReceiver : BroadcastReceiver() {
                 kirimAlertMati(appContext, prefs)
             }
         } catch (e: Exception) {
-            android.util.Log.e("ShutdownReceiver", "Alert perangkat-mati gagal", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.e("ShutdownReceiver", "Alert perangkat-mati gagal: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
         }
     }
 
@@ -108,7 +109,8 @@ class ShutdownReceiver : BroadcastReceiver() {
         try {
             com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
         } catch (e: Exception) {
-            android.util.Log.w("ShutdownReceiver", "Alert perangkat-mati terantre tapi gagal dijadwalkan", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.w("ShutdownReceiver", "Alert perangkat-mati terantre tapi gagal dijadwalkan: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
         }
     }
 

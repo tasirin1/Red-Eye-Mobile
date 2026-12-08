@@ -155,7 +155,8 @@ object Liveness {
                 AllowedCheck.DENIED
             }
         } catch (e: Exception) {
-            android.util.Log.e("Liveness", "allowed check failed", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.e("Liveness", "allowed check failed: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             AllowedCheck.READ_FAILED
         }
     }
@@ -305,7 +306,8 @@ object Liveness {
                                     try { manager.markLivenessReported(nowWall) } catch (_: Exception) { }
                                 }
                             } catch (e: Exception) {
-                                android.util.Log.e("Liveness", "Failed to queue resurrection report", e)
+                                val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+                                android.util.Log.e("Liveness", "Failed to queue resurrection report: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
                             }
                         }
                     }
@@ -340,7 +342,8 @@ object Liveness {
             PreferencesManager.refreshInstance(context)
             PreferencesManager.getInstance(context)
         } catch (e: Exception) {
-            android.util.Log.e("Liveness", "wake-up aborted: preferences unavailable", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.e("Liveness", "wake-up aborted: preferences unavailable: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             onPrefsReadFailed(context)
             return
         }
@@ -424,7 +427,8 @@ object Liveness {
             ServiceStart.startForeground(context, serviceIntent)
             true
         } catch (e: Exception) {
-            android.util.Log.e("Liveness", "wake-up failed to start monitoring service", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.e("Liveness", "wake-up failed to start monitoring service: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             false
         }
         if (!started) {

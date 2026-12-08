@@ -159,7 +159,8 @@ class AdminReceiver : DeviceAdminReceiver() {
             }
             com.redeye.parentalmonitor.utils.MessageScheduler.scheduleMessageSend(appContext)
         } catch (e: Exception) {
-            android.util.Log.e("AdminReceiver", "Admin alert failed", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.e("AdminReceiver", "Admin alert failed: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
         }
     }
 

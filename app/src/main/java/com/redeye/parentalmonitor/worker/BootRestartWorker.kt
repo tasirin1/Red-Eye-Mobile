@@ -99,7 +99,8 @@ class BootRestartWorker(
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (t: Throwable) {
-                android.util.Log.e("BootRestartWorker", "doWork failed", t)
+                val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(t))
+                android.util.Log.e("BootRestartWorker", "doWork failed: ${com.redeye.parentalmonitor.utils.Redact.token(t.message)}\n$jejak")
                 if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
             }
         } finally {
@@ -208,7 +209,7 @@ class BootRestartWorker(
             // bila start layanan dari latar sesudahnya
             // ditolak Android 14+ — dulu hilang tanpa log
             // satu baris pun.
-            android.util.Log.w("BootRestartWorker", "setForeground gagal: ${e.message}")
+            android.util.Log.w("BootRestartWorker", "setForeground gagal: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}")
         }
         MessageScheduler.scheduleWatchdog(appContext)
         // Audit 2300: jangan hidupkan layanan pra-login —
@@ -235,17 +236,20 @@ class BootRestartWorker(
         } catch (e: kotlinx.coroutines.CancellationException) {
             throw e
         } catch (e: SecurityException) {
-            android.util.Log.w("BootRestartWorker", "FGS start denied, will retry", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.w("BootRestartWorker", "FGS start denied, will retry: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             MessageScheduler.scheduleMessageSend(appContext)
             postResumeReminder(appContext)
             if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
         } catch (e: IllegalStateException) {
-            android.util.Log.w("BootRestartWorker", "FGS start blocked by system, will retry", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.w("BootRestartWorker", "FGS start blocked by system, will retry: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             MessageScheduler.scheduleMessageSend(appContext)
             postResumeReminder(appContext)
             if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
         } catch (e: Exception) {
-            android.util.Log.w("BootRestartWorker", "Restart attempt failed", e)
+            val jejak = com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))
+            android.util.Log.w("BootRestartWorker", "Restart attempt failed: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n$jejak")
             MessageScheduler.scheduleMessageSend(appContext)
             postResumeReminder(appContext)
             if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
