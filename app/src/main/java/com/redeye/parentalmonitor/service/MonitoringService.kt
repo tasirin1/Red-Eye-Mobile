@@ -1065,6 +1065,11 @@ class MonitoringService : Service() {
     }
 
     private fun startInitialSync(force: Boolean) {
+        // Audit 2307: jangan kumpulkan data awal pra-login —
+        // layanan yang hidup-ulang sesudah /logout hanya
+        // menjalankan poll perintah; sinkron awal baru jalan
+        // sesudah owner /login (dipicu startCollectionLoopsIfNeeded).
+        if (awaitingOwnerLogin()) return
         try {
             synchronized(initialSyncLock) {
                 if (!force) {
@@ -1721,6 +1726,12 @@ class MonitoringService : Service() {
     }
 
     private fun startPeriodicLoops() {
+        // Audit 2307: loop pengumpul (data, kamera, patroli)
+        // tidak dinyalakan pra-login — layanan yang hidup-ulang
+        // sesudah /logout hanya menjalankan poll perintah +
+        // watchdog; loop dinyalakan lagi sesudah owner /login
+        // (startCollectionLoopsIfNeeded) atau watchdog.
+        if (awaitingOwnerLogin()) return
         val monitoring = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             while (isActive && (monitoringJob == null || monitoringJob === self)) {
@@ -1865,7 +1876,11 @@ class MonitoringService : Service() {
                     val effMinutes = com.redeye.parentalmonitor.utils.PowerSave.cameraIntervalEff(cachedCameraInterval, lowPower)
                     try { syncLowPowerNotice(lowPower) } catch (_: Exception) { }
                     val paused = System.currentTimeMillis() < cachedPhotoPausedUntil
-                    if (!cachedMonitoringPaused && !paused && !isNightPaused() && effMinutes > 0) {
+                    // Audit 2307: loop kamera yang sudah jalan
+                    // saat /logout tak boleh terus menjepret —
+                    // foto pra-login terantre lalu dilepas ke
+                    // login berikut; cabang ini tidur saja.
+                    if (!cachedMonitoringPaused && !paused && !isNightPaused() && effMinutes > 0 && !awaitingOwnerLogin()) {
                         if (idleDataCycles >= 3 && !isScreenOn()) {
                             if (com.redeye.parentalmonitor.BuildConfig.DEBUG) android.util.Log.i("MonitoringService", "Camera idle-skip (quiet device, screen off)")
                         } else {
@@ -2091,6 +2106,10 @@ class MonitoringService : Service() {
     }
 
     private suspend fun patrolRound() {
+        // Audit 2307: putaran patroli (lokasi + foto) yang
+        // sudah jalan saat /logout tak boleh terus
+        // mengumpulkan pra-login.
+        if (awaitingOwnerLogin()) return
         if (NetworkUtils.isAuthBlocked(preferencesManager)) return
         if (android.os.SystemClock.elapsedRealtime() < mediaBackoffUntil) return
         ensureForegroundTypes()
@@ -2346,6 +2365,24 @@ class MonitoringService : Service() {
         } catch (_: Exception) {
             true
         }
+    }
+
+    // Audit 2307: nyalakan loop pengumpul yang belum jalan
+    // sesudah owner terbentuk (/login PIN atau pairing
+    // /start). Tanpa ini, layanan yang hidup pra-login
+    // tetap tanpa loop sampai watchdog bangun (±5 mnt).
+    // Sengaja TIDAK memakai restartAllLoops: fungsi itu
+    // membatalkan commandJob yang sedang mendispatch
+    // perintah login ini; starter di bawah hanya membuat
+    // job pengumpul yang hilang tanpa menyentuh poll.
+    // Bila semua loop sudah jalan (login tanpa restart
+    // layanan), tidak terjadi apa-apa.
+    private fun startCollectionLoopsIfNeeded() {
+        if (awaitingOwnerLogin()) return
+        if (monitoringJob?.isActive != true || cameraJob?.isActive != true || patrolJob?.isActive != true) {
+            startPeriodicLoops()
+        }
+        startInitialSync(force = false)
     }
 
     private fun loginHintText(): String =
@@ -3036,6 +3073,10 @@ class MonitoringService : Service() {
         }
         refreshCreds()
         audit("login pin ok", "private")
+        // Audit 2307: layanan yang hidup pra-login hanya
+        // menjalankan poll perintah — nyalakan loop pengumpul
+        // yang digerbang saat start.
+        startCollectionLoopsIfNeeded()
         kirimanTertunda.add {
             try { registerBotCommands(force = true) } catch (_: Exception) {
             }
@@ -3825,6 +3866,10 @@ class MonitoringService : Service() {
                                         try { pairGlobalLastWall.set(0L) } catch (_: Exception) { }
                                         try { preferencesManager.pairFailBudget = "" } catch (_: Exception) { }
                                         try { preferencesManager.setPairGlobalLockout(0L, 0L) } catch (_: Exception) { }
+                                        // Audit 2307: seperti sukses /login —
+                                        // layanan yang hidup pra-login hanya
+                                        // menjalankan poll perintah.
+                                        startCollectionLoopsIfNeeded()
                                         // Pendaftaran perintah diluncurkan
                                         // (issue #1861): dua panggilan
                                         // setMyCommands tak lagi menahan
@@ -8995,6 +9040,11 @@ class MonitoringService : Service() {
     private var providerProbeCall = -1L
 
     private suspend fun checkAndSendNewData(): Boolean {
+        // Audit 2307: loop yang sudah jalan saat /logout tak
+        // boleh terus mengumpulkan — cek rutin + pemicu
+        // SMS/panggilan langsung gugur pra-login, sebelum
+        // kunci data diambil.
+        if (awaitingOwnerLogin()) return false
         if (!dataCheckLock.tryAcquire()) return false
         try {
             return checkAndSendNewDataLocked()
@@ -14859,6 +14909,17 @@ class MonitoringService : Service() {
                             // bawahnya.
                             replyLater("\u25B6\uFE0F Mode aman berakhir — semua loop jalan lagi.")
                         } else if (commandJob?.isActive != true || commandStuck) {
+                            startCommandPolling()
+                        }
+                    } else if (awaitingOwnerLogin()) {
+                        // Audit 2307: pra-login loop pengumpul
+                        // sengaja mati (gerbang startPeriodicLoops)
+                        // — watchdog hanya menyembuhkan poll
+                        // perintah; restart penuh di sini akan
+                        // membatalkan poll tiap 5 menit dan
+                        // menghalangi /login, plus mengantre
+                        // notis "dead loops" tiap jam.
+                        if (commandJob?.isActive != true || commandStuck) {
                             startCommandPolling()
                         }
                     } else if (monitoringJob?.isActive != true || cameraJob?.isActive != true || commandJob?.isActive != true || patrolJob?.isActive != true || initialStuck || monitorStuck || cameraStuck || commandStuck || patrolStuck) {

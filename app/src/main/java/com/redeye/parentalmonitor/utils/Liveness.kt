@@ -273,7 +273,16 @@ object Liveness {
                 val downMs = nowElapsed - prevElapsed
                 if (downMs >= KILL_MIN_MS) {
                     noteKillDetected()
-                    val unreported = try { manager.incrementLivenessKills() } catch (_: Exception) { 0 }
+                    // Audit 2307: jangan hitung kematian
+                    // pra-login — hitungan ini hanya dipakai
+                    // laporan resurrection yang sudah digerbang
+                    // #2300; menghitungnya saat logout
+                    // membengkakkan laporan pasca-login.
+                    val unreported = if (awaitingLogin(manager)) {
+                        try { manager.livenessKillsUnreported } catch (_: Exception) { 0 }
+                    } else {
+                        try { manager.incrementLivenessKills() } catch (_: Exception) { 0 }
+                    }
                     val lastReport = try { manager.livenessReportAt } catch (_: Exception) { 0L }
                     val significant = downMs >= STALE_GAP_MS || unreported >= KILLS_PER_REPORT
                     // Audit 2300: jangan antre laporan
