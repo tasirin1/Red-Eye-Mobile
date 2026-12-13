@@ -1,3 +1,9 @@
+## [Unreleased]
+
+### Fixed
+
+- Listener sensor gerak signifikan kini disimpan dan dibatalkan di `onDestroy` (`cancelTriggerSensor`), pendaftaran di bawah kunci dan penanda `@Volatile`: sebelumnya listener hanya variabel lokal yang mendaftar ulang dirinya selamanya, sehingga tiap instans service yang hancur-lahir lagi dalam proses yang sama meninggalkan listener yatim yang menahan instans lama dan tetap aktif walau monitoring dihentikan (#2312).
+
 ## [1.6.725] - 2026-12-08
 
 ### Fixed

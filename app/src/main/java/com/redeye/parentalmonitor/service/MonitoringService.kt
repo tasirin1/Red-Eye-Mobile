@@ -215,7 +215,14 @@ class MonitoringService : Service() {
     @Volatile private var jepretTerakhirElapsed = 0L
     @Volatile private var ambilPosisiTerakhirElapsed = 0L
     @Volatile private var motionSensorSiap = false
-    private var gerakListenerTerdaftar = false
+    @Volatile private var gerakListenerTerdaftar = false
+    // Listener + sensor disimpan agar bisa dibatalkan di
+    // onDestroy (issue #2312): dulu listener hanya variabel
+    // lokal sehingga bocor per instans service dan mendaftar
+    // ulang dirinya selamanya.
+    @Volatile private var gerakListener: android.hardware.TriggerEventListener? = null
+    @Volatile private var gerakSensor: android.hardware.Sensor? = null
+    private val gerakDaftarLock = Any()
     @Volatile
     private var idleDataCycles = 0
     @Volatile
@@ -2070,23 +2077,54 @@ class MonitoringService : Service() {
         // berhasil atau sensor terbukti tak ada (issue
         // #2152): pola lama menandainya sebelum mencoba,
         // jadi satu kegagalan sesaat mematikan gerbang
-        // gerak seumur instans.
-        try {
-            val sm = getSystemService(android.hardware.SensorManager::class.java) ?: return
-            val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION)
-            if (sensor == null) {
-                gerakListenerTerdaftar = true
-                return
-            }
-            val listener = object : android.hardware.TriggerEventListener() {
-                override fun onTrigger(event: android.hardware.TriggerEvent?) {
-                    gerakTerakhirElapsed = android.os.SystemClock.elapsedRealtime()
-                    try { sm.requestTriggerSensor(this, sensor) } catch (_: Exception) { }
+        // gerak seumur instans. Seluruh pendaftaran di
+        // bawah kunci (issue #2312): dua pemanggil
+        // bersamaan tak boleh mendaftarkan dua listener.
+        synchronized(gerakDaftarLock) {
+            if (gerakListenerTerdaftar) return
+            try {
+                val sm = getSystemService(android.hardware.SensorManager::class.java) ?: return
+                val sensor = sm.getDefaultSensor(android.hardware.Sensor.TYPE_SIGNIFICANT_MOTION)
+                if (sensor == null) {
+                    gerakListenerTerdaftar = true
+                    return
+                }
+                val listener = object : android.hardware.TriggerEventListener() {
+                    override fun onTrigger(event: android.hardware.TriggerEvent?) {
+                        gerakTerakhirElapsed = android.os.SystemClock.elapsedRealtime()
+                        // Jangan daftar ulang sesudah dibatalkan
+                        // di onDestroy (issue #2312).
+                        if (gerakListener === this) {
+                            try { sm.requestTriggerSensor(this, sensor) } catch (_: Exception) { }
+                        }
+                    }
+                }
+                motionSensorSiap = sm.requestTriggerSensor(listener, sensor)
+                if (motionSensorSiap) {
+                    gerakListener = listener
+                    gerakSensor = sensor
+                    gerakListenerTerdaftar = true
+                }
+            } catch (_: Exception) { }
+        }
+    }
+
+    private fun batalSensorGerak() {
+        synchronized(gerakDaftarLock) {
+            val listener = gerakListener
+            val sensor = gerakSensor
+            gerakListener = null
+            gerakSensor = null
+            gerakListenerTerdaftar = false
+            motionSensorSiap = false
+            if (listener != null && sensor != null) {
+                try {
+                    getSystemService(android.hardware.SensorManager::class.java)
+                        ?.cancelTriggerSensor(listener, sensor)
+                } catch (_: Exception) {
                 }
             }
-            motionSensorSiap = sm.requestTriggerSensor(listener, sensor)
-            if (motionSensorSiap) gerakListenerTerdaftar = true
-        } catch (_: Exception) { }
+        }
     }
 
     // Posisi cache untuk gerbang gerak patroli: null
@@ -13073,6 +13111,7 @@ class MonitoringService : Service() {
     }
 
     override fun onDestroy() {
+        try { batalSensorGerak() } catch (_: Exception) { }
         packageReceiver?.let { receiver ->
             try {
                 unregisterReceiver(receiver)
