@@ -15430,6 +15430,15 @@ class MonitoringService : Service() {
                 } catch (_: Exception) {
                 }
             }
+            // Logout di tengah rekam (issue #2321):
+            // berkas final tak boleh antre KEPT lalu
+            // terkirim ke sesi login berikut — sama
+            // seperti gerbang foto Audit 2245. Buang.
+            if (awaitingOwnerLogin()) {
+                keepForRetry = false
+                deleteQuietly(audioFile)
+                return
+            }
             if (try { preferencesManager.monitoringPaused } catch (_: Exception) { false }) {
                 keepForRetry = true
                 audioOutcome = MediaSendOutcome.KEPT
@@ -15482,12 +15491,21 @@ class MonitoringService : Service() {
                     sendToTelegram("\u26A0\uFE0F Rekaman dibuang — berkas kosong, tak didukung, atau terlalu besar untuk Telegram.")
                 }
                 MediaSendOutcome.KEPT -> {
-                    keepForRetry = true
-                    try {
-                        flushPendingAudio()
-                    } catch (_: Exception) {
+                    if (awaitingOwnerLogin()) {
+                        // KEPT karena pra-login (issue
+                        // #2321): buang, jangan wariskan ke
+                        // sesi login berikut.
+                        keepForRetry = false
+                        deleteQuietly(audioFile)
+                        hapusTujuanMedia(audioFile)
+                    } else {
+                        keepForRetry = true
+                        try {
+                            flushPendingAudio()
+                        } catch (_: Exception) {
+                        }
+                        sendToTelegram("\u26A0\uFE0F Rekaman jadi tapi gagal dikirim. Berkas disimpan untuk dicoba otomatis.")
                     }
-                    sendToTelegram("\u26A0\uFE0F Rekaman jadi tapi gagal dikirim. Berkas disimpan untuk dicoba otomatis.")
                 }
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -15752,6 +15770,16 @@ class MonitoringService : Service() {
                     videoAttempt.incrementAndGet()
                     try { wd.cancel() } catch (_: Exception) { }
                     recorderActive.set(false)
+                    // Logout di tengah rekam (issue #2321):
+                    // buang berkas final, jangan antre KEPT
+                    // untuk sesi login berikut.
+                    if (awaitingOwnerLogin()) {
+                        deleteQuietly(videoFile)
+                        releaseVideoWakeLock(videoLock)
+                        recordBusy.set(false)
+                        recordingKind = ""
+                        return@captureVideo
+                    }
                     markMediaActive(videoFile)
                     // Jurnal tujuan sinkron sebelum lompatan
                     // launch (issue #1881): berkas sudah final
@@ -15811,8 +15839,13 @@ class MonitoringService : Service() {
                                         sendToTelegram("⚠️ Video dibuang — berkas kosong, tak didukung, atau terlalu besar untuk Telegram.")
                                     }
                                     MediaSendOutcome.KEPT -> {
-                                        try { flushPendingVideos() } catch (_: Exception) { }
-                                        sendToTelegram("⚠️ Video jadi tapi gagal dikirim. Berkas disimpan untuk dicoba otomatis.")
+                                        if (awaitingOwnerLogin()) {
+                                            deleteQuietly(videoFile)
+                                            hapusTujuanMedia(videoFile)
+                                        } else {
+                                            try { flushPendingVideos() } catch (_: Exception) { }
+                                            sendToTelegram("⚠️ Video jadi tapi gagal dikirim. Berkas disimpan untuk dicoba otomatis.")
+                                        }
                                     }
                                 }
                             }

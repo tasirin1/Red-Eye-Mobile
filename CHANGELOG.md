@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Rekaman audio/video yang berjalan saat `/logout` kini dibuang saat finalisasi dan hasil KEPT karena pra-login tak lagi disimpan: sebelumnya berkas final tetap antre dan flush sesudah login berikutnya mengirimnya ke sesi/chat baru — foto/tangkap layar sudah punya gerbang ini (Audit 2245/2269), audio/video tertinggal (#2321).
+
 - Timeout flush media kini ikut anggaran percobaan `MAX_MEDIA_ATTEMPTS` seperti hasil KEPT: berkas yang selalu timeout (server menerima lalu menggantung, jaringan sangat lambat) dulu hanya dirotasi dan diunggah ulang penuh di setiap flush selamanya, memakan deadline flush dan menunda media lain — kini sesudah anggaran habis berkas dibuang + dihitung terbuang dengan jurnal dibersihkan (#2320).
 
 - Ketiga jurnal media (`media_coba.txt`, `media_upaya.txt`, `media_tujuan.txt`) kini ditulis atomik temp+rename dan kegagalan muat tak lagi dicache sebagai cermin kosong: `writeText` langsung dulu memotong berkas tujuan sehingga kematian proses di tengah tulis menghilangkan entri (media perintah bisa terkirim ke chat terkonfigurasi, bukan chat asal), dan muatan gagal yang dicache kosong membuat penulisan berikutnya menimpa isi lama hanya dengan entri baru (#2319).
