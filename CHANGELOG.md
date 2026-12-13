@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Akuntansi `outstandingSends` kini ber-epoch reservasi yang dibawa `inputData` pekerjaan: pelepasan run lama sesudah cancel + jadwal baru tak lagi mencuri slot jadwal baru; dikunci uji `MessageSchedulerTest` (#2381).
+
 - `TelegramUrlGuard` kini interceptor jaringan (berjalan juga untuk request hasil redirect) dan ketiga klien Telegram mematikan `followRedirects`: respons 3xx ke host lain tak lagi diikuti dan dinilai seperti Telegram (#2380).
 
 - Elemen antrean JSON sah sintaks tetapi `id`/`message` hilang/null (atau elemen null) kini ditolak sebagai rusak di salvage dan parse utama, dicatat corrupt dan diperbaiki di tempat — antrean tak lagi macet permanen oleh NPE; dikunci uji `QueueDecisionsTest` (#2379).

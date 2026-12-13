@@ -65,6 +65,8 @@ class SendMessageWorker(
 
     override suspend fun doWork(): Result {
         val runStartedElapsed = android.os.SystemClock.elapsedRealtime()
+        // Epoch reservasi pekerjaan ini (issue #2381).
+        val epochRun = inputData.getLong(MessageScheduler.KEY_OUTSTANDING_EPOCH, -1L)
         // Penjaga run-tunggal (issue #1103): pola yang sama
         // dengan BootRestartWorker. Tanpa ini, ekor run lama
         // yang dibatalkan REPLACE bisa berjalan bersama run
@@ -95,7 +97,7 @@ class SendMessageWorker(
             // self-heal. Invariant kini: setiap doWork
             // melepaskan tepat satu slot (di sini, atau finally).
             try {
-                MessageScheduler.onSendRunFinished()
+                MessageScheduler.onSendRunFinished(epochRun)
             } catch (_: Exception) {
             }
             try {
@@ -153,7 +155,7 @@ class SendMessageWorker(
             } catch (_: Exception) {
             }
             try {
-                MessageScheduler.onSendRunFinished()
+                MessageScheduler.onSendRunFinished(epochRun)
             } catch (_: Exception) {
             }
         }

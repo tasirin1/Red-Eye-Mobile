@@ -10,6 +10,14 @@ import org.junit.Test
 class MessageSchedulerTest {
 
     @Test
+    fun pelepasanSlotHanyaEpochSama() {
+        // Issue #2381.
+        assertTrue(MessageScheduler.bolehLepasSlot(3L, 3L))
+        assertFalse(MessageScheduler.bolehLepasSlot(2L, 3L))
+        assertFalse(MessageScheduler.bolehLepasSlot(-1L, 0L))
+    }
+
+    @Test
     fun sisaPanjangWorkerMatiDiganti() {
         assertTrue(MessageScheduler.shouldReplaceDelayed(100_000L, 200_000L, false))
         assertTrue(MessageScheduler.shouldReplaceDelayed(0L, 20_000L, false))

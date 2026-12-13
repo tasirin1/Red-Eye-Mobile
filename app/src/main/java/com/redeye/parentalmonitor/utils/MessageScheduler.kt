@@ -26,6 +26,16 @@ object MessageScheduler {
     // penanda masa depannya ditimpa 0.
     private val sendStateLock = Any()
     private val outstandingSends = java.util.concurrent.atomic.AtomicInteger(0)
+    // Epoch reservasi outstanding (issue #2381): cancel
+    // menolkan penghitung, jadwal baru menaikkan 1, lalu
+    // run lama yang selesai menurunkan slot milik jadwal
+    // baru. Epoch dibawa inputData tiap pekerjaan;
+    // pelepasan hanya sah untuk epoch yang sama dengan
+    // epoch kini (cancel menaikkan epoch).
+    private val outstandingEpoch = java.util.concurrent.atomic.AtomicLong(0L)
+    const val KEY_OUTSTANDING_EPOCH = "outstanding_epoch"
+
+    fun bolehLepasSlot(epochRun: Long, epochKini: Long): Boolean = epochRun == epochKini
     private val lastSendAppendAt = java.util.concurrent.atomic.AtomicLong(0L)
     private val nextSendAtElapsed = java.util.concurrent.atomic.AtomicLong(0L)
     private const val REPLACE_MIN_REMAINING_MS = 15_000L
@@ -87,6 +97,7 @@ object MessageScheduler {
             val prevAppendAt = lastSendAppendAt.get()
             lastSendAppendAt.set(now)
             val requestBuilder = OneTimeWorkRequestBuilder<SendMessageWorker>()
+                .setInputData(androidx.work.workDataOf(KEY_OUTSTANDING_EPOCH to outstandingEpoch.get()))
                 .setConstraints(netConstraints)
 
             val markAtDecision = nextSendAtElapsed.get()
@@ -177,6 +188,7 @@ object MessageScheduler {
         return try {
             val delayMs = initialDelayMs.coerceAtLeast(0L)
             val requestBuilder = OneTimeWorkRequestBuilder<SendMessageWorker>()
+                .setInputData(androidx.work.workDataOf(KEY_OUTSTANDING_EPOCH to outstandingEpoch.get()))
                 .setConstraints(netConstraints)
             if (delayMs > 0L) {
                 requestBuilder.setInitialDelay(delayMs, TimeUnit.MILLISECONDS)
@@ -217,9 +229,11 @@ object MessageScheduler {
         }
     }
 
-    fun onSendRunFinished() {
+    fun onSendRunFinished(epochRun: Long = outstandingEpoch.get()) {
         try {
-            outstandingSends.updateAndGet { if (it > 0) it - 1 else 0 }
+            if (bolehLepasSlot(epochRun, outstandingEpoch.get())) {
+                outstandingSends.updateAndGet { if (it > 0) it - 1 else 0 }
+            }
         } catch (_: Exception) {
         }
     }
@@ -258,6 +272,7 @@ object MessageScheduler {
         } catch (_: Exception) {
         }
         try {
+            outstandingEpoch.incrementAndGet()
             outstandingSends.set(0)
         } catch (_: Exception) {
         }
