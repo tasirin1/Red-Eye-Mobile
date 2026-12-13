@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Balasan sensitif via `sendFitted` tak lagi terantre ke chat terkonfigurasi saat kirim ke chat privat gagal: selama pengalih chat privat aktif, semua cabang antre (auth-blocked, pesan pendek, potongan, penyelamatan batal) dan helper `queueForRetry` menolak mengantre — kegagalan jadi DROPPED dan cap dedup anomali di-rollback seperti desainnya (#2361).
+
 - Starter loop pengumpul (data, kamera, patroli) kini cek-lalu-assign atomik di bawah satu kunci: dua pemanggil bersamaan tak lagi sama-sama menjalankan putaran pertama (laporan patroli/pemeriksaan terjadwal ganda) (#2360).
 
 - Deadlock urutan kunci `PreferencesManager` ditutup: `resetEncryptedStorage` kini mengambil `upgradeLock` sebelum monitor companion — urutan yang sama dengan jalur upgrade — sehingga reset dari Setup dan upgrade dari worker/layanan tak lagi bisa saling membekukan permanen (#2359).

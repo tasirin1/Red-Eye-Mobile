@@ -9716,9 +9716,17 @@ class MonitoringService : Service() {
     private enum class SendStatus { SENT, QUEUED, DROPPED }
 
     private suspend fun sendFitted(message: String, replyMarkup: com.redeye.parentalmonitor.network.InlineKeyboardMarkup? = null, queueOnFail: Boolean = true, queuePriority: Boolean = false): SendStatus {
+        // Selama pengalih chat privat aktif (issue #2361)
+        // antrean DILARANG di semua cabang fungsi ini:
+        // antrean tak membawa tujuan dan worker mengirim
+        // ke chat terkonfigurasi (grup), jadi balasan
+        // sensitif yang gagal ke chat privat dulu justru
+        // terantre ke grup (cabang auth-blocked, pendek,
+        // potongan, dan penyelamatan batal).
+        val antreBoleh = queueOnFail && replyOverrideChatId.isEmpty()
         if (awaitingOwnerLogin()) return SendStatus.DROPPED
         if (NetworkUtils.isAuthBlocked(preferencesManager)) {
-            if (queueOnFail) {
+            if (antreBoleh) {
                 val queued = messageQueue.addMessage(message, queuePriority)
                 if (queued) MessageScheduler.scheduleMessageSend(this)
                 return if (queued) SendStatus.QUEUED else SendStatus.DROPPED
@@ -9729,7 +9737,7 @@ class MonitoringService : Service() {
             var permanent = false
             if (sendToTelegram(message, replyMarkup, false) { permanent = true }) return SendStatus.SENT
             if (permanent) return SendStatus.DROPPED
-            if (queueOnFail) {
+            if (antreBoleh) {
                 val queued = messageQueue.addMessage(message, queuePriority)
                 // Petunjuk hanya bila pesan utama benar-benar
                 // terantre (issue #2170): dulu terantre tanpa
@@ -9773,7 +9781,7 @@ class MonitoringService : Service() {
                 if (idx != chunks.lastIndex) delay(300)
             }
         } catch (e: kotlinx.coroutines.CancellationException) {
-            if (queueOnFail) {
+            if (antreBoleh) {
                 val pending = ArrayList<String>()
                 // Potongan yang sudah DITOLAK PERMANEN tak ikut
                 // diselamatkan (issue #1242): penanda lastSentIdx
@@ -9804,7 +9812,7 @@ class MonitoringService : Service() {
         if (permanentLoss) {
             var tailQueued = false
             var tailAnyQueued = false
-            if (queueOnFail && failed.isNotEmpty()) {
+            if (antreBoleh && failed.isNotEmpty()) {
                 // Ekor transien diantrekan untuk SEMUA pemanggil
                 // (issue #1239): dulu pemanggil prioritas dikecualikan
                 // dari antrean ekor di cabang campuran ini, sehingga
@@ -9851,7 +9859,7 @@ class MonitoringService : Service() {
             }
         }
         if (failed.isNotEmpty()) {
-            if (queueOnFail) {
+            if (antreBoleh) {
                 // Vonis PER ITEM seperti cabang campuran
                 // (issue #1731, menyusul #1260): vonis
                 // Boolean all-or-nothing membaca eviksi
@@ -10301,7 +10309,10 @@ class MonitoringService : Service() {
     }
 
     private fun queueForRetry(text: String, queueOnFail: Boolean): Boolean {
-        if (!queueOnFail) return false
+        // Pengalih chat privat aktif = jangan antre
+        // (issue #2361): antrean terkirim ke chat
+        // terkonfigurasi, bukan chat privat asal.
+        if (!queueOnFail || replyOverrideChatId.isNotEmpty()) return false
         // Hasil antre kini diperiksa (issue #792): kedua helper ini
         // muara hampir semua kegagalan kirim, jadi kegagalan antre
         // (eviksi/persist) tak boleh bisu — catat ke log audit agar
@@ -10315,7 +10326,7 @@ class MonitoringService : Service() {
     }
 
     private fun queueForRetryLater(text: String, queueOnFail: Boolean, delayMs: Long): Boolean {
-        if (!queueOnFail) return false
+        if (!queueOnFail || replyOverrideChatId.isNotEmpty()) return false
         val queued = messageQueue.addMessage(text)
         if (!queued) auditRetryGagal()
         MessageScheduler.scheduleMessageSendNext(this, delayMs)
