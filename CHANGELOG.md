@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Coba-ulang registrasi receiver layar aksesibilitas kini tersimpan dan dibatalkan saat layanan di-release, serta memeriksa flag `released` sebelum mendaftar: receiver tak lagi bocor pada layanan yang sudah di-unbind (#2344).
+
 - Cek monitoring dimatikan sengaja di `BootRestartWorker` kini mendahului cabang auth-blocked/storage-fallback: perangkat yang dimatikan owner tak lagi dipasangi lagi alarm penjaga saat retry habis (#2343).
 
 - Teardown kamera sesudah video selesai kini berpenjaga identitas sesi/device: capture baru yang mulai selama callback `onVideoTaken` tak lagi sesinya ditutup teardown lama (#2342).

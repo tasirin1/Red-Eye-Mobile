@@ -41,7 +41,15 @@ class ShotAccessibilityService : AccessibilityService() {
     // (issue #2207): kegagalan dulu ditelan kosong —
     // pemantauan layar mati/hidup hilang seumur ikatan
     // layanan tanpa jejak dan tanpa pemulihan.
+    // Coba-ulang registrasi tersimpan agar bisa
+    // dibatalkan saat release (issue #2344): dulu
+    // postDelayed anonim mendaftarkan receiver pada
+    // layanan yang sudah di-unbind.
+    private val retryHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var retryRunnable: Runnable? = null
+
     private fun registerScreenReceiver(attempt: Int) {
+        if (released) return
         try {
             val filter = IntentFilter().apply {
                 addAction(Intent.ACTION_SCREEN_OFF)
@@ -51,9 +59,11 @@ class ShotAccessibilityService : AccessibilityService() {
             ContextCompat.registerReceiver(this, screenReceiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
         } catch (e: Exception) {
             android.util.Log.w("ShotA11y", "Registrasi receiver layar gagal (percobaan $attempt): ${e.message}")
-            if (attempt < 2) {
+            if (attempt < 2 && !released) {
                 try {
-                    android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ registerScreenReceiver(attempt + 1) }, 5_000L)
+                    val r = Runnable { registerScreenReceiver(attempt + 1) }
+                    retryRunnable = r
+                    retryHandler.postDelayed(r, 5_000L)
                 } catch (_: Exception) {
                 }
             }
@@ -80,6 +90,8 @@ class ShotAccessibilityService : AccessibilityService() {
     private fun release() {
         if (released) return
         released = true
+        try { retryRunnable?.let { retryHandler.removeCallbacks(it) } } catch (_: Exception) { }
+        retryRunnable = null
         if (instance === this) instance = null
         try { unregisterReceiver(screenReceiver) } catch (_: Exception) { }
         A11yMonitor.flush(this)
