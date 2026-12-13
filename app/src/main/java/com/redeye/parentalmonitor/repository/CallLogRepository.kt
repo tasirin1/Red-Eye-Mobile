@@ -48,7 +48,11 @@ class CallLogRepository(private val context: Context) {
     private fun labelSim(accountId: String?): String {
         if (accountId.isNullOrEmpty()) return ""
         val tersimpan = petaSim
-        if (tersimpan == null && android.os.SystemClock.elapsedRealtime() - petaSimGagalAt < 30_000L) return ""
+        // Penahan negatif juga untuk cache basi yang
+        // rebuild-nya baru gagal (issue #2347): tanpa ini
+        // tiap baris mengulang IPC yang sama.
+        val basi = tersimpan == null || android.os.SystemClock.elapsedRealtime() - petaSimAt > 600_000L
+        if (basi && android.os.SystemClock.elapsedRealtime() - petaSimGagalAt < 30_000L) return tersimpan?.get(accountId) ?: ""
         // Umur cache diukur jam monoton (issue #1991):
         // jam dinding yang mundur membuat selisih negatif
         // dan cache basi abadi -- celah #1971 dari arah
@@ -76,6 +80,10 @@ class CallLogRepository(private val context: Context) {
                 } else {
                     petaSimGagalAt = android.os.SystemClock.elapsedRealtime()
                 }
+            } else {
+                // Daftar null/melempar ikut dicap gagal
+                // (issue #2347).
+                petaSimGagalAt = android.os.SystemClock.elapsedRealtime()
             }
             bangun
         } catch (_: Exception) {

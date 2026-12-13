@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Penahan negatif peta SIM kini mencakup daftar langganan null/melempar dan cache basi yang rebuild-nya gagal: laporan panggilan banyak baris tak lagi mengulang IPC `SubscriptionManager` yang sama per baris saat telephony belum siap (#2347).
+
 - Kode bergrup residu privasi kini tertutup: grup pertama lebih panjang dari 8 aksara, pemisah `/` dan `,`, serta kode sampai 16 grup — dulu lolos gerbang tanpa kata kunci atau bocor grup ekornya; dikunci uji baru, kontrol jinak (`HEMAT-50`, `AB-12`) tetap utuh (#2346).
 
 - `sendDropNotice` tak lagi menelan `CancellationException`: worker yang dibatalkan tak mengantre kabar gugur sesudah batal (#2345).
