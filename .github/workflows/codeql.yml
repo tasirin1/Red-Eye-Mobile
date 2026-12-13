@@ -73,7 +73,20 @@ jobs:
           fi
           echo "/opt/gradle-8.14.3/bin" >> "$GITHUB_PATH"
 
+      # Coba-ulang sekali (issue #2355): Maven Central
+      # 429 saat resolusi dependensi autobuild memerahkan
+      # CodeQL berulang kali selama maraton Audit-202
+      # padahal bukan kesalahan kode. Percobaan pertama
+      # continue-on-error agar kegagalan jaringan sesaat
+      # tidak membatalkan analisis; kegagalan sungguhan
+      # tetap merah di percobaan kedua.
       - name: Autobuild
+        id: autobuild
+        continue-on-error: true
+        uses: github/codeql-action/autobuild@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4
+
+      - name: Autobuild (coba ulang)
+        if: steps.autobuild.outcome == 'failure'
         uses: github/codeql-action/autobuild@9b3254085494b55a0f7c4c2b3d2d52cc712ce370 # v4
 
       - name: Perform CodeQL Analysis

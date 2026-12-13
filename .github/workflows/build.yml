@@ -174,7 +174,21 @@ jobs:
           SYNC_INTERVAL: ${{ secrets.SYNC_INTERVAL }}
 
       - name: Detekt (3 aturan dasar)
-        run: gradle detekt --stacktrace
+        # Coba-ulang kegagalan jaringan (issue #2355):
+        # Maven Central 429 saat resolusi dependensi
+        # memerahkan build 5 kali selama maraton
+        # Audit-202 padahal bukan kesalahan kode; pola
+        # yang sama seperti langkah unit test/assemble.
+        run: |
+          set +e
+          gradle detekt --stacktrace 2>&1 | tee /tmp/detekt.log
+          s=${PIPESTATUS[0]}
+          if [ "$s" -ne 0 ] && grep -Eqi 'could not (resolve|get|download)|connection (reset|timed out)|read timed out|temporary failure|unable to access' /tmp/detekt.log; then
+            echo "Kegagalan jaringan terdeteksi, mencoba sekali lagi"
+            sleep 30
+            gradle detekt --stacktrace && s=0
+          fi
+          exit "$s"
 
       # Android Lint (issue #1693): dulu CI tak punya langkah
       # lint sama sekali. Sengaja peringatan-saja dulu
