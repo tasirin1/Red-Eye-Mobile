@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.726] - 2026-12-13
+
 ### Fixed
 
 - Lintasan redaksi token terbelah spasi kini berplafon kerja: prosa/stack trace panjang sesudah pola `12345:` tak lagi membuat `Redact.token` kuadratik; perilaku penopengan sama, dikunci uji (#2352).
