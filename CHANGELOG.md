@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `collectSnapshot` kini me-recycle seluruh daftar jendela split-screen termasuk sisa sesudah jendela terpilih (tanpa mengambil akarnya): objek jendela ekor daftar tak lagi bocor tiap pindaian pada API <33, akar terpilih tetap hidup sampai selesai ditelusuri (#2387).
+
 - Cache `contentEventsOn` A11yMonitor direset pada bind/unbind layanan aksesibilitas: ikatan baru yang mulai dari serviceInfo XML (event konten nyala) tak lagi diwarisi cache mati ikatan sebelumnya (#2386).
 
 - Adopsi migrasi chat kini membersihkan penanda error kredensial dalam commit yang sama (pola `adoptOwnerChatSync`): mati proses antar commit tak lagi menyisakan blokir auth pada chat migrasi sehat (#2385).

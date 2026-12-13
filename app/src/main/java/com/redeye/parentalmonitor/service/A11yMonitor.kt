@@ -1422,15 +1422,25 @@ object A11yMonitor {
                     // di-recycle juga (issue #2198): dulu
                     // hanya akar nodenya, jendelanya bocor
                     // pada tiap sapuan split-screen.
+                    // Sesudah yang terpilih ketemu, sisa
+                    // daftar tetap diiterasi hanya untuk
+                    // di-recycle (issue #2387): break dini
+                    // membocorkan ekor daftar. Akar terpilih
+                    // objek node tersendiri — hidup sampai
+                    // penelusuran di bawah me-recycle-nya.
+                    if (terpilih != null) {
+                        recycleWindow(jendela)
+                        continue
+                    }
                     try {
                         val calon = try { jendela.root } catch (_: Exception) { null } ?: continue
                         val pkgCalon = try { calon.packageName?.toString().orEmpty() } catch (_: Exception) { "" }
                         if (pkgCalon == expectedPackage) {
                             terpilih = calon
                             dariJendelaLain = true
-                            break
+                        } else {
+                            recycleNode(calon)
                         }
-                        recycleNode(calon)
                     } finally {
                         recycleWindow(jendela)
                     }
