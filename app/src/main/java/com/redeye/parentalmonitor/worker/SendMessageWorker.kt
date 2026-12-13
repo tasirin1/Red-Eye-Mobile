@@ -710,8 +710,15 @@ class SendMessageWorker(
             } catch (_: Exception) {
             }
         }
+        // Kesamaan kredensial dinilai ULANG tepat sebelum
+        // kirim (issue #2382): sameCreds awal bisa basi
+        // sesudah rangkaian take*Drops, dan contoh isi
+        // pesan tertolak tak boleh terkirim ke token/chat
+        // snapshot lama sesudah rotasi. Gagal nilai ulang
+        // = reported false, hitungan dipulihkan di bawah
+        // untuk run berikut dengan kredensial kini.
         if (!queueCleared && dropTotal > 0 && sameCreds) {
-            val reported = try {
+            val reported = if (!credsSame(runToken, runChatId)) false else try {
                 sendDropNotice(dropTotal, runToken, runChatId, dropSample, dropParts.joinToString("; "))
             } catch (_: Exception) {
                 false
@@ -1284,6 +1291,11 @@ class SendMessageWorker(
     }
 
     private suspend fun sendDropNotice(count: Int, botToken: String, chatId: String, sample: String = "", detail: String = ""): Boolean {
+        // Pemeriksaan terakhir sebelum kirim langsung
+        // (issue #2382): kredensial snapshot yang sudah
+        // dirotasi tak menerima contoh isi pesan; false
+        // membuat pemanggil memulihkan hitungan drop.
+        if (!credsSame(botToken, chatId)) return false
         val clean = try {
             Html.unescape(sample).trim().take(120)
         } catch (_: Exception) {

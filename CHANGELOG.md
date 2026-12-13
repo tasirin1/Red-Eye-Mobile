@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `reportDrops`/`sendDropNotice` menilai ulang kesamaan kredensial tepat sebelum kirim: contoh isi pesan tertolak tak lagi terkirim ke token/chat snapshot lama sesudah rotasi, hitungan drop dipulihkan untuk run berikut (#2382).
+
 - Akuntansi `outstandingSends` kini ber-epoch reservasi yang dibawa `inputData` pekerjaan: pelepasan run lama sesudah cancel + jadwal baru tak lagi mencuri slot jadwal baru; dikunci uji `MessageSchedulerTest` (#2381).
 
 - `TelegramUrlGuard` kini interceptor jaringan (berjalan juga untuk request hasil redirect) dan ketiga klien Telegram mematikan `followRedirects`: respons 3xx ke host lain tak lagi diikuti dan dinilai seperti Telegram (#2380).
