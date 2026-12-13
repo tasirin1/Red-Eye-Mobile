@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Reset penyimpanan terenkripsi kini menilai hasil `deleteSharedPreferences` sebelum menghapus master key: kegagalan hapus (false tanpa pengecualian) dulu tetap dilanjutkan ke penghapusan kunci, meninggalkan berkas prefs yang selamat tapi tak bisa didekripsi selamanya — kini reset dinyatakan FAILED dan kunci dipertahankan; berkas yang memang tak ada tetap sah (#2324).
+
 - Sisa potongan pesan panjang yang diantre ulang karena 429/auth/tenggat/pembatalan/ganti kredensial tak lagi membakar anggaran retry: dulu semua remainder lahir `retryCount+1`, sehingga laporan panjang yang berulang kena rate-limit akhirnya dibuang sebagai gagal permanen padahal tak pernah gagal kirim — hanya kegagalan transien yang kini menaikkan hitungan (#2323).
 
 - Penanda penolakan auth tak lagi dihapus oleh blok sukses-kirim pada run yang sama: pesan awal terkirim lalu token dicabut di tengah run membuat penanda yang baru dipasang `handleAuthOrRate` langsung terhapus, gerbang auth mati, dan worker membakar satu run gagal per pesan baru sampai run berikutnya memasang ulang penanda — kini penghapusan hanya bila run ini tanpa penolakan auth (#2322).

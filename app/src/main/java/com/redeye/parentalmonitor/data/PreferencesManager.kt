@@ -749,8 +749,23 @@ class PreferencesManager(context: Context) {
                 preservedGeneration = try { instance?.credentialGeneration ?: 0L } catch (_: Exception) { 0L }
                 try {
                     val app = context.applicationContext
-                    app.deleteSharedPreferences(PREFS_NAME)
-                    app.deleteSharedPreferences(MessageQueue.QUEUE_PREFS_NAME)
+                    // Hasil hapus dinilai (issue #2324):
+                    // deleteSharedPreferences mengembalikan
+                    // false tanpa melempar; dulu master key
+                    // tetap dihapus sesudahnya sehingga
+                    // berkas prefs selamat tapi tak bisa
+                    // didekripsi selamanya. Berkas yang memang
+                    // tak ada (false sah) dibedakan dari
+                    // gagal hapus berkas yang ada.
+                    for (nama in listOf(PREFS_NAME, MessageQueue.QUEUE_PREFS_NAME)) {
+                        val berkas = java.io.File(java.io.File(app.filesDir.parentFile, "shared_prefs"), "$nama.xml")
+                        val ada = try { berkas.exists() } catch (_: Exception) { false }
+                        val terhapus = app.deleteSharedPreferences(nama)
+                        if (ada && !terhapus) {
+                            android.util.Log.w("PreferencesManager", "Gagal menghapus prefs terenkripsi: $nama")
+                            return StorageRecovery.FAILED
+                        }
+                    }
                 } catch (e: Exception) {
                     android.util.Log.w("PreferencesManager", "Gagal menghapus prefs terenkripsi", e)
                     return StorageRecovery.FAILED
