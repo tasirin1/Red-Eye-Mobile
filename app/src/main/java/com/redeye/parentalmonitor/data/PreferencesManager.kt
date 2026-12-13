@@ -1935,7 +1935,7 @@ class PreferencesManager(context: Context) {
     // ditangani jalur #1727 di pemanggil (restore
     // lanjut di memori + pemilik diperingatkan).
     fun saveRestoreConfirmed(json: String, deadline: Long): Boolean {
-        if (!storageEncrypted) return false
+        if (!com.redeye.parentalmonitor.utils.CredentialGates.bolehSimpanRestoreConfirmed(storageEncrypted)) return false
         return try {
             sharedPreferences.edit()
                 .putString(KEY_RESTORE_CONFIRMED_JSON, json)
@@ -3448,7 +3448,8 @@ class PreferencesManager(context: Context) {
     private fun putCredentialState(editor: android.content.SharedPreferences.Editor, newToken: String, newChatId: String) {
         val tokenChanged = try { newToken != botToken } catch (_: Exception) { true }
         val chatChanged = try { newChatId != chatId } catch (_: Exception) { true }
-        if (tokenChanged || chatChanged) {
+        val rencana = com.redeye.parentalmonitor.utils.CredentialGates.rencanaReset(tokenChanged, chatChanged)
+        if (rencana.resetTurunan) {
             editor.putString(KEY_COMMANDS_TOKEN_HASH, "")
             editor.putString(KEY_OWNER_PAIR_CODE, "")
             // Audit 2305 (residu #2292/#875): username bot milik
@@ -3462,7 +3463,7 @@ class PreferencesManager(context: Context) {
             // kosong tak pernah terisi ulang; sekelas #2293).
             // Hanya bila token berubah: ganti chat saja memakai
             // bot yang sama, jadi username-nya tetap sah.
-            if (tokenChanged) editor.putString(KEY_BOT_USERNAME, "")
+            if (rencana.kosongkanUsername) editor.putString(KEY_BOT_USERNAME, "")
             editor.remove(KEY_LAST_UPDATE_ID)
             bumpCredentialGeneration(editor)
             editor.remove(KEY_INITIAL_SYNC_DONE)

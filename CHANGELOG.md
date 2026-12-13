@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Keputusan gerbang kredensial `PreferencesManager` (gerbang volatile `saveRestoreConfirmed` #2291, rencana reset turunan + pengosongan username bot #2305 di `putCredentialState`) diekstrak ke fungsi murni `utils/CredentialGates` dan dikunci `CredentialGatesTest`, mengikuti pola `RestoreRules`/`UpgradeMerge` tanpa Robolectric — regresi gerbang kini tertangkap CI; nol perubahan perilaku (#2311).
+
 - Token terbelah baris-baru plus indentasi spasi/tab (bentuk wajar log ter-wrap) kini ditopeng `Redact`: `LINE_SPLIT` mengenal spasi/tab di kedua sisi newline dan lintasan belah-spasi dijalankan lagi sesudah penyatuan baris untuk belahan campuran; dikunci uji `RedactTest` baru (#2329).
 
 - Gerbang PIN tautan pasangan kini menilai PIN tersimpan juga: mengosongkan kolom PIN di Setup dulu meloloskan pembuatan tautan pasangan (berlaku 24 jam) walau PIN akses tersimpan masih aktif (#2328).
