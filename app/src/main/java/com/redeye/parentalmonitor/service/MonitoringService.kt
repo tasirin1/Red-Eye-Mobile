@@ -12588,7 +12588,10 @@ class MonitoringService : Service() {
             msgDropJob?.cancel()
         } catch (_: Exception) {
         }
-        initialSyncRunning.set(false)
+        // initialSyncRunning juga tak direset paksa (issue
+        // #2317): pemilik lama melepasnya sendiri dengan
+        // penjaga generasi; reset di sini mengizinkan
+        // sinkron awal pengganti tumpang tindih.
         idlePolls = 0
         idleSinceElapsed = 0L
         commandBackoffUntil = 0L
@@ -12605,19 +12608,18 @@ class MonitoringService : Service() {
         videoWatchdog?.cancel()
         try { releaseVideoWakeLock(videoWakeLock) } catch (_: Exception) { }
         shotWatchdog?.cancel()
-        cameraAttempt.set(0)
-        videoAttempt.set(0)
-        shotAttempt.set(0)
-        shotBusy.set(false)
-        cameraBusy.set(false)
-        smsBusy.set(false)
-        ringBusy.set(false)
-        recordBusy.set(false)
-        recorderActive.set(false)
-        recordingKind = ""
-        audioFlushBusy.set(false)
-        photoFlushBusy.set(false)
-        videoFlushBusy.set(false)
+        // Attempt dinaikkan (bukan dinolkan) untuk
+        // membatalkan callback lama, dan flag sibuk SENGAJA
+        // tidak direset di sini (issue #2317): job hanya
+        // di-cancel asinkron, jadi pemilik lama yang masih
+        // menyelesaikan pembatalan akan melepas flag-nya
+        // sendiri di finally/watchdog. Reset paksa di sini
+        // mengizinkan operasi pengganti masuk, lalu finally
+        // lama menghapus flag milik pengganti dan operasi
+        // ketiga ikut masuk (flush/rekaman tumpang tindih).
+        cameraAttempt.incrementAndGet()
+        videoAttempt.incrementAndGet()
+        shotAttempt.incrementAndGet()
         try {
             cameraService.forceReset()
         } catch (_: Exception) {
