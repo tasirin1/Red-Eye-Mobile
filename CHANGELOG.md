@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `/appwatch tambah|hapus` kini membatasi 10 token unik per perintah seperti `/watch` (kelebihannya dilaporkan, bukan diproses serial di `commandLock`); dikunci uji `AppWatchTest` (#2374).
+
 - Pelacakan login kini per pengirim (peta terbatas 32, entri selesai dibersihkan): `/start` pihak ketiga dalam batch yang sama tak lagi menimpa pelacakan login owner dan membuang perintah pengikutnya (#2373).
 
 - Dedup relauncher loop kini mencatat job lama yang benar-benar ditunggu (diteruskan eksplisit), bukan field saat ini yang bisa sudah diganti job baru — permintaan restart berikutnya tak lagi tertelan dedup (#2372).

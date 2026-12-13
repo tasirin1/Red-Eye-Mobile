@@ -7224,7 +7224,9 @@ class MonitoringService : Service() {
             sendToTelegram("Cara pakai: /appwatch " + (if (add) "tambah" else "hapus") + " <nama app|paket>")
             return
         }
-        val tokens = if (raw.contains(",")) raw.split(',').map { it.trim() }.filter { it.isNotEmpty() } else listOf(raw.trim())
+        val semuaToken = if (raw.contains(",")) raw.split(',').map { it.trim() }.filter { it.isNotEmpty() } else listOf(raw.trim())
+        val tokens = AppWatch.batasiTokenAppWatch(semuaToken)
+        val tokenDilewati = semuaToken.distinct().size - tokens.size
         val resolved = LinkedHashMap<String, String>()
         val failed = ArrayList<String>()
         val ambiguous = ArrayList<Pair<String, List<Pair<String, String>>>>()
@@ -7283,6 +7285,7 @@ class MonitoringService : Service() {
             }
             if (blocked.isNotEmpty()) appendLine("Dilewati (sensitif): " + blocked.joinToString(", ") { Html.escape(it) })
             if (skippedOwn.isNotEmpty()) appendLine("Dilewati (aplikasi ini sendiri): " + skippedOwn.joinToString(", ") { Html.escape(it) })
+            if (tokenDilewati > 0) appendLine("Dilewati $tokenDilewati token di atas batas 10 per perintah — kirim sisanya terpisah.")
             appendLine("Total: $total app")
             appendLine(if (preferencesManager.a11yAppWatchEnabled) "Status: nyala" else "Aktifkan: /appwatch on")
         }.trimEnd())

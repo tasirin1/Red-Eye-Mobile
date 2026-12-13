@@ -25,6 +25,14 @@ object AppWatch {
         "authy", "dashlane", "aegis"
     )
 
+    // Batas token /appwatch tambah|hapus (issue #2374):
+    // menyelaraskan /watch dan /watchnumber (maks 10) —
+    // tempelan ratusan token koma dulu memproses semuanya
+    // serial di commandLock (filter daftar aplikasi / IPC
+    // getApplicationInfo per token).
+    fun batasiTokenAppWatch(tokens: List<String>, maks: Int = 10): List<String> =
+        tokens.distinct().take(maks.coerceAtLeast(0))
+
     fun parseKeywords(raw: String): List<String> {
         return try {
             SPLIT.split(raw.lowercase(Locale.ROOT))

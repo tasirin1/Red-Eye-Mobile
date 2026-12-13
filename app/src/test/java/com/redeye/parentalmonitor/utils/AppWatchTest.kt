@@ -20,6 +20,14 @@ class AppWatchTest {
     }
 
     @Test
+    fun tokenAppWatchDibatasiSepuluhDanUnik() {
+        // Issue #2374.
+        assertEquals(listOf("a", "b"), AppWatch.batasiTokenAppWatch(listOf("a", "b", "a")))
+        assertEquals(10, AppWatch.batasiTokenAppWatch((1..25).map { "app$it" }).size)
+        assertEquals(emptyList<String>(), AppWatch.batasiTokenAppWatch(emptyList()))
+    }
+
+    @Test
     fun cocokTanpaBedaHurufBesarKecil() {
         assertEquals("judi", AppWatch.hit(listOf("judi", "pinjol"), "Ayo main JUDI online"))
         assertNull(AppWatch.hit(listOf("judi"), "belajar matematika"))
