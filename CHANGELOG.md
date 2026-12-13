@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Fixed
+
+- Balasan \`/sms\`, \`/smsconfirm\`, \`/watchnumber\`, \`/home\`, \`/school\`, \`/watch\`, \`/restore\` (termasuk progres dokumen/PIN restore), \`/appwatch\`, \`/appalert\`, dan \`/curfew\` kini ikut pengalih chat privat: isi SMS, nomor pantau, koordinat geofence, kata pantau, dan progres restore tak lagi terkirim/terantre ke chat terkonfigurasi (grup) saat owner bertanya dari chat privat (#2357).
+
 ## [1.6.727] - 2026-12-13
 
 ### Changed

@@ -511,7 +511,15 @@ class MonitoringService : Service() {
             "com.android.mms"
         )
         private val CONTROL_COMMANDS = setOf("/stop", "/pause", "/resume", "/restart", "/logout", "/clearqueue", "/lock", "/checkdead", "/recover")
-        private val SENSITIVE_COMMANDS = setOf("/screenshot", "/photo", "/record", "/recordvideo", "/location", "/lastcalls", "/lastsms", "/lastnotify", "/contacts", "/history", "/track", "/apps", "/log", "/version", "/status", "/battery", "/uptime", "/storage", "/perms", "/brief", "/alive", "/checkdead", "/screentime", "/digest", "/weekly", "/alertness", "/audit")
+        // /sms, /smsconfirm, /watchnumber, /home, /school,
+        // /watch, /restore, /appwatch, /appalert, /curfew
+        // ikut sensitif (issue #2357): balasannya memuat isi
+        // SMS/nomor pantau/koordinat geofence/kata pantau/
+        // progres restore/daftar aplikasi pantau/jam malam —
+        // dulu tak ikut pengalih chat privat #1541 sehingga
+        // bocor ke chat terkonfigurasi (grup). Semuanya sudah
+        // MUTATING, jadi gerbang umur/owner tak berubah.
+        private val SENSITIVE_COMMANDS = setOf("/screenshot", "/photo", "/record", "/recordvideo", "/location", "/lastcalls", "/lastsms", "/lastnotify", "/contacts", "/history", "/track", "/apps", "/log", "/version", "/status", "/battery", "/uptime", "/storage", "/perms", "/brief", "/alive", "/checkdead", "/screentime", "/digest", "/weekly", "/alertness", "/audit", "/sms", "/smsconfirm", "/watchnumber", "/home", "/school", "/watch", "/restore", "/appwatch", "/appalert", "/curfew")
         // Perintah laporan BACA-SAJA murni (issue #1921):
         // handlernya hanya membaca keadaan lalu membalas,
         // tanpa mengubah keadaan, tanpa aksi perangkat, dan
@@ -5356,6 +5364,29 @@ class MonitoringService : Service() {
         if (kirim != null) sendToTelegram(kirim)
     }
 
+    // Klaim jendela pengalih chat privat (issue #1541/#1622,
+    // dipakai ulang jalur restore masuk #2357): nilai dipasang
+    // pemegang pertama, dibersihkan pemegang terakhir.
+    private fun klaimOverridePrivat(chatPrivat: String): Boolean {
+        val chatKonfig = try { preferencesManager.chatId } catch (_: Exception) { "" }
+        if (chatPrivat.isEmpty() || chatKonfig.isEmpty() || chatPrivat == chatKonfig) return false
+        synchronized(replyOverrideLock) {
+            if (replyOverrideHolders == 0) replyOverrideChatId = chatPrivat
+            replyOverrideHolders++
+        }
+        return true
+    }
+
+    private fun lepasOverridePrivat() {
+        synchronized(replyOverrideLock) {
+            replyOverrideHolders--
+            if (replyOverrideHolders <= 0) {
+                replyOverrideHolders = 0
+                replyOverrideChatId = ""
+            }
+        }
+    }
+
     private suspend fun handleTelegramCommand(raw: String, sentAtSec: Long = 0L, senderOk: Boolean = false, chatOk: Boolean = false, senderId: String = "", privateChat: Boolean = false, adoptionDoneSec: Long = 0L, messageId: Long = 0L) {
         val nowSec = serverNowSec()
         // Kredit adopsi yang sama dengan handler Inner
@@ -5388,7 +5419,6 @@ class MonitoringService : Service() {
         // perintah ini diproses, kiriman dialihkan ke
         // chat privat peminta dan TIDAK diantrekan ke
         // chat terkonfigurasi bila gagal.
-        val chatKonfig = try { preferencesManager.chatId } catch (_: Exception) { "" }
         // Klaim jendela override (issue #1622): nilai tak
         // lagi disimpan-dipulihkan buta per perintah —
         // perintah kontrol yang masuk lebih dulu dan
@@ -5400,13 +5430,7 @@ class MonitoringService : Service() {
         // yang memegang jendela (hitung pemegang): nilai
         // dipasang pemegang pertama, dibersihkan
         // pemegang terakhir; perintah lain tak menyentuh.
-        val pegangOverride = command in SENSITIVE_COMMANDS && privateChat && senderId.isNotEmpty() && chatKonfig.isNotEmpty() && senderId != chatKonfig
-        if (pegangOverride) {
-            synchronized(replyOverrideLock) {
-                if (replyOverrideHolders == 0) replyOverrideChatId = senderId
-                replyOverrideHolders++
-            }
-        }
+        val pegangOverride = command in SENSITIVE_COMMANDS && privateChat && klaimOverridePrivat(senderId)
         try {
             handleTelegramCommandInner(command, arg, sentAtSec, senderOk, chatOk, senderId = senderId, privateChat = privateChat, adoptionDoneSec = adoptionDoneSec, messageId = messageId)
         } catch (e: kotlinx.coroutines.CancellationException) {
@@ -5420,15 +5444,7 @@ class MonitoringService : Service() {
             } catch (_: Exception) {
             }
         } finally {
-            if (pegangOverride) {
-                synchronized(replyOverrideLock) {
-                    replyOverrideHolders--
-                    if (replyOverrideHolders <= 0) {
-                        replyOverrideHolders = 0
-                        replyOverrideChatId = ""
-                    }
-                }
-            }
+            if (pegangOverride) lepasOverridePrivat()
         }
     }
 
@@ -6050,6 +6066,24 @@ class MonitoringService : Service() {
     }
 
     private suspend fun handleRestoreIncoming(
+        message: com.redeye.parentalmonitor.network.TelegramIncomingMessage,
+        chatId: String
+    ): Boolean {
+        // Progres restore (dokumen/PIN/konfirmasi) sama
+        // sensitifnya dengan perintah /restore (issue
+        // #2357): balasan jalur masuk ini dulu tak memegang
+        // pengalih chat privat sehingga terkirim/terantre
+        // ke chat terkonfigurasi (grup).
+        if (pendingRestore == null) return false
+        val pegangOverride = klaimOverridePrivat(chatId)
+        try {
+            return handleRestoreIncomingInner(message, chatId)
+        } finally {
+            if (pegangOverride) lepasOverridePrivat()
+        }
+    }
+
+    private suspend fun handleRestoreIncomingInner(
         message: com.redeye.parentalmonitor.network.TelegramIncomingMessage,
         chatId: String
     ): Boolean {
