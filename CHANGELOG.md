@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Tugas aksesibilitas saat antrean executor penuh tak lagi jalan sebaris di utas pemanggil mendahului ±64 tugas lama: luapan kini menunggu giliran di deque terurut (plafon 256, selebihnya dibuang sesuai rancangan lossy) dan pekerja memindahkannya sesudah tiap tugas — `flush()` saat aksesibilitas dimatikan tak lagi disalip tugas jendela lama yang menghidupkan lagi sesi/alert, dan I/O prefs tak lagi membebani utas utama (#2326).
+
 - Notifikasi era pra-login tak lagi bocor ke sesi login berikutnya: batch yang ter-flush sesudah `/logout` kini dibuang + dicatat gugur (dulu diantre dan terkirim ke siapa pun yang login berikut), dan pencatatan riwayat `/lastnotify` di jalur luapan/penerusan-mati kini bergerbang pra-login seperti `emitPost` (#2325).
 
 - Reset penyimpanan terenkripsi kini menilai hasil `deleteSharedPreferences` sebelum menghapus master key: kegagalan hapus (false tanpa pengecualian) dulu tetap dilanjutkan ke penghapusan kunci, meninggalkan berkas prefs yang selamat tapi tak bisa didekripsi selamanya — kini reset dinyatakan FAILED dan kunci dipertahankan; berkas yang memang tak ada tetap sah (#2324).

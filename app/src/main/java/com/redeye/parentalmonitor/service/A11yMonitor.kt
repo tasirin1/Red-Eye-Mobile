@@ -142,29 +142,43 @@ object A11yMonitor {
     // lambat tak menahan penyerah lain.
     private val serahA11yLock = Any()
 
+    // Luapan terurut (issue #2326): tugas yang tiba saat
+    // antrean penuh dulu jalan sebaris di utas pemanggil
+    // mendahului ±64 tugas lama — flush() onUnbind bisa
+    // selesai duluan lalu tugas jendela lama menghidupkan
+    // lagi sesi/alert, plus I/O prefs di utas utama.
+    // Kini luapan menunggu giliran di deque ini dan
+    // pekerja memindahkannya ke executor sesudah tiap
+    // tugas, urutan penyerahan utuh. Plafon luapan
+    // menjaga banjir peristiwa tak menumpuk tanpa batas;
+    // selebihnya dibuang (rancangan lossy #931), bukan
+    // jalan sebaris.
+    private val luapanA11y = ArrayDeque<Runnable>()
+
     private fun serahkanTugasA11y(task: Runnable) {
-        val mulai = java.util.concurrent.atomic.AtomicBoolean(false)
         // Perbatasan tugas ber-catch-all (issue #2200):
         // lemparan dari dalam tugas (mis. prefs rusak)
         // tak boleh merambat ke callback aksesibilitas
-        // sistem dan menjatuhkan proses — di jalur
-        // pekerja ia membunuh transisi jendela, di jalur
-        // sebaris ia lolos ke onAccessibilityEvent.
+        // sistem dan menjatuhkan proses.
         val bungkus = Runnable {
-            mulai.set(true)
             try {
                 task.run()
             } catch (e: Exception) {
                 android.util.Log.w("A11yMonitor", "Tugas a11y gagal: ${e.message}")
+            } finally {
+                synchronized(serahA11yLock) {
+                    while (luapanA11y.isNotEmpty() && executor.queue.size < 64) {
+                        executor.execute(luapanA11y.removeFirst())
+                    }
+                }
             }
         }
-        val penuhSebelum: Boolean
         synchronized(serahA11yLock) {
-            penuhSebelum = executor.queue.size >= 64
-            executor.execute(bungkus)
-        }
-        if (!mulai.get() && penuhSebelum) {
-            bungkus.run()
+            if (luapanA11y.isEmpty() && executor.queue.size < 64) {
+                executor.execute(bungkus)
+            } else if (luapanA11y.size < 256) {
+                luapanA11y.addLast(bungkus)
+            }
         }
     }
 
