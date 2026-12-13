@@ -1239,7 +1239,17 @@ class NotificationForwarderService : NotificationListenerService() {
             val delayMs = REBIND_DELAYS_MS[attemptNow.coerceIn(0, REBIND_DELAYS_MS.size - 1)]
             rebindHandler.removeCallbacks(rebindRunnable)
             rebindHandler.postDelayed(rebindRunnable, delayMs)
-            if (exhausted && rebindNoticeSent.compareAndSet(false, true)) {
+            // Pemberitahuan rebind digerbang (issue #2367):
+            // pra-login / monitoring dimatikan-dijeda tak
+            // boleh mengantre pemberitahuan yang baru
+            // terkirim ke login berikutnya. Penanda
+            // dikembalikan agar pemberitahuan tetap bisa
+            // terkirim bila keadaan pulih.
+            val rebindNoticeBoleh = try {
+                val prefs = prefsRef ?: PreferencesManager.getInstance(this@NotificationForwarderService)
+                !awaitingOwnerLogin() && prefs.isMonitoringEnabled && !prefs.userDisabledMonitoring && !prefs.monitoringPaused
+            } catch (_: Exception) { false }
+            if (exhausted && rebindNoticeBoleh && rebindNoticeSent.compareAndSet(false, true)) {
                 scope.launch {
                     try {
                         queue().addMessage("⚠️ Akses notifikasi terputus dan belum pulih walau sudah dicoba berulang. Buka aplikasi → Setup → izinkan akses notifikasi, atau kirim /recover. Aplikasi tetap mencoba menyambung tiap 30 menit.", true)
@@ -1404,7 +1414,21 @@ class NotificationForwarderService : NotificationListenerService() {
                 batchBuf.clear()
                 items
             }
-            if (leftover.isNotEmpty()) {
+            if (leftover.isNotEmpty() && awaitingOwnerLogin()) {
+                // Salvage pra-login dibuang, bukan diantre
+                // (issue #2367): batch terkumpul saat login
+                // yang di-salvage sesudah /logout dulu lolos
+                // ke antrean persisten dan terkirim ke login
+                // berikutnya. Penanda tetap ditulis agar
+                // pindai sambung-ulang tak meneruskannya lagi.
+                try { noteDroppedNotification(leftover.size) } catch (_: Exception) { }
+                try {
+                    markMarkersForwarded(
+                        leftover.flatMap { it.third.split(PEMISAH_PENANDA) }.filter { it.isNotEmpty() }.distinct(),
+                        leftover.flatMap { it.second.split(PEMISAH_PENANDA) }.filter { it.isNotEmpty() }
+                    )
+                } catch (_: Exception) { }
+            } else if (leftover.isNotEmpty()) {
                 // Penandaan per item (issue #791): buffer sudah terlanjur
                 // dikuras, jadi item yang selamat wajib ditandai walau
                 // sebagian batch tereviksi — pola all-or-nothing lama
@@ -1470,7 +1494,17 @@ class NotificationForwarderService : NotificationListenerService() {
                     items
                 }
             }
-            if (sisa.isNotEmpty()) {
+            if (sisa.isNotEmpty() && awaitingOwnerLogin()) {
+                // Salvage pra-login dibuang (issue #2367),
+                // pola salvageBatch.
+                try { noteDroppedNotification(sisa.size) } catch (_: Exception) { }
+                try {
+                    markMarkersForwarded(
+                        sisa.flatMap { it.third.split(PEMISAH_PENANDA) }.filter { it.isNotEmpty() }.distinct(),
+                        sisa.flatMap { it.second.split(PEMISAH_PENANDA) }.filter { it.isNotEmpty() }
+                    )
+                } catch (_: Exception) { }
+            } else if (sisa.isNotEmpty()) {
                 // Penandaan per item seperti salvageBatch
                 // (issue #1972): jalur ini dulu hanya
                 // mengantrekan pesan tanpa menandai, jadi
@@ -1851,7 +1885,19 @@ class NotificationForwarderService : NotificationListenerService() {
                     hashLists.add(if (item.second.isNotEmpty()) item.second.split(PEMISAH_PENANDA).filter { it.isNotEmpty() } else emptyList())
                     groupLists.add(if (item.third.isNotEmpty()) item.third.split(PEMISAH_PENANDA).filter { it.isNotEmpty() } else emptyList())
                 }
-                if (texts.isNotEmpty()) {
+                if (texts.isNotEmpty() && awaitingOwnerLogin()) {
+                    // Penyelamatan batal pra-login dibuang
+                    // (issue #2367), pola salvageBatch:
+                    // isi batch tak diantre ke login berikut.
+                    try { noteDroppedNotification(texts.size) } catch (_: Exception) { }
+                    try {
+                        markMarkersForwarded(
+                            groupLists.flatten().distinct(),
+                            hashLists.flatten()
+                        )
+                        persistPenandaSinkron()
+                    } catch (_: Exception) { }
+                } else if (texts.isNotEmpty()) {
                     var results: List<MessageQueue.AddItemResult> = emptyList()
                     try {
                         results = queue().addMessagesPerItemDetailed(texts)
@@ -2092,6 +2138,28 @@ class NotificationForwarderService : NotificationListenerService() {
     }
 
     private fun flushDropNoticeLocked() {
+        // Hitungan gugur tak diantre pra-login (issue
+        // #2367): hitungan dipertahankan dan flush
+        // dijadwalkan ulang, jadi pemberitahuan terkirim
+        // sesudah owner login lagi — bukan terantre
+        // persisten untuk login berikutnya.
+        if (awaitingOwnerLogin()) {
+            synchronized(dropNoticeLock) {
+                dropNoticeJob = scope.launch {
+                    try {
+                        delay(60_000L)
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (_: Exception) {
+                    }
+                    try {
+                        flushDropNotice()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            return
+        }
         if (dropNoticeBatchReconciled.compareAndSet(false, true)) {
             try { reconcileDropNoticeBatch() } catch (_: Exception) { }
         }

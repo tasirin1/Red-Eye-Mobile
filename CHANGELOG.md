@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Jalur antre langsung `NotificationForwarderService` kini digerbang pra-login: salvage batch/in-flight dan penyelamatan batal membuang isi notifikasi (tercatat gugur + penanda ditulis) alih-alih mengantre ke login berikutnya, pemberitahuan rebind tak diantre saat pra-login/monitoring mati-jeda, dan hitungan gugur ditahan sampai owner login lagi (#2367).
+
 - `clearCredentialCoreSync` kini mengembalikan hasil commit: Setup menilai, mencoba sekali lagi di gelombang 2, dan memberi tahu owner bila inti kredensial belum bisa dipastikan terhapus dari cakram (#2366).
 
 - Jalur adopsi upgrade kini menghapus kunci era volatile dan menilai commit-nya SEBELUM menukar store resmi: commit gagal meninggalkan `MemoryPrefs` beserta daftar penghapusannya untuk percobaan berikut, sehingga rahasia yang dihapus saat volatile tak lagi bangkit dari cakram pada SUCCESS berikutnya (#2365).
