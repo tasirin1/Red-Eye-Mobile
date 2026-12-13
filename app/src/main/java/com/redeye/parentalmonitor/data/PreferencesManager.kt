@@ -3683,7 +3683,13 @@ private class MemoryPrefs : SharedPreferences {
     // dibatalkan bukan penghapusan).
     private val removedKeys = java.util.Collections.synchronizedSet(HashSet<String>())
 
-    fun removedKeysSnapshot(): Set<String> = HashSet(removedKeys)
+    // Iterasi synchronizedSet wajib memegang monitornya
+    // (issue #2384): HashSet(removedKeys) telanjang bisa
+    // CME saat penulis prefs bersamaan mengubah himpunan,
+    // dan pemanggil menelannya menjadi "tak ada
+    // penghapusan" — rahasia terhapus bangkit dari store
+    // lama saat upgrade.
+    fun removedKeysSnapshot(): Set<String> = synchronized(removedKeys) { HashSet(removedKeys) }
     override fun getAll(): Map<String, *> = HashMap(data)
     override fun getString(key: String, defValue: String?): String? = data[key] as? String ?: defValue
     override fun getStringSet(key: String, defValues: Set<String>?): Set<String>? {
