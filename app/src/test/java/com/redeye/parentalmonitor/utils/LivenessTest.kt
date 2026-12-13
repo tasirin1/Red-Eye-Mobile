@@ -64,6 +64,15 @@ class LivenessTest {
         assertFalse(Liveness.prefsFailExhausted(2))
     }
 
+    // Issue #2368: bacaan berhasil (ALLOWED/DENIED)
+    // mereset rentetan; hanya gagal baca yang menaikkan.
+    @Test fun streakGagalPrefsDiresetBacaanBerhasil() {
+        assertEquals(0, Liveness.prefsFailStreakAfter(true, 2))
+        assertEquals(0, Liveness.prefsFailStreakAfter(true, 0))
+        assertEquals(3, Liveness.prefsFailStreakAfter(false, 2))
+        assertEquals(1, Liveness.prefsFailStreakAfter(false, 0))
+    }
+
     @Test fun gagalBacaPrefsHabisPadaAmbang() {
         assertTrue(Liveness.prefsFailExhausted(3))
         assertTrue(Liveness.prefsFailExhausted(4))

@@ -128,6 +128,16 @@ object Liveness {
         return streak >= PREFS_FAIL_MAX
     }
 
+    // Streak gagal baca prefs sesudah satu bacaan (issue
+    // #2368): bacaan yang BERHASIL — ALLOWED maupun
+    // DENIED — mereset rentetan; hanya kegagalan baca
+    // yang menaikkannya. Regresi #2350 hanya mereset di
+    // ALLOWED, jadi kegagalan tak berurutan terhitung
+    // kumulatif dan bisa membatalkan rantai liveness.
+    fun prefsFailStreakAfter(readSucceeded: Boolean, streak: Int): Int {
+        return if (readSucceeded) 0 else streak + 1
+    }
+
     fun noteKillDetected() {
         healthyStreak.set(0)
         try {
@@ -354,6 +364,10 @@ object Liveness {
         // dari 0 lalu naik ke 1 tiap wake.
         when (allowedCheck(manager)) {
             AllowedCheck.DENIED -> {
+                // DENIED membuktikan prefs berhasil dibaca
+                // (issue #2368): reset rentetan gagal
+                // seperti ALLOWED.
+                prefsFailStreak.set(prefsFailStreakAfter(true, prefsFailStreak.get()))
                 // Jeda bukan mati (issue #1276): penolakan yang
                 // SEMATA karena monitoringPaused tak boleh
                 // membatalkan rantai alarm — jeda bersifat
@@ -373,7 +387,7 @@ object Liveness {
                 return
             }
             AllowedCheck.ALLOWED -> {
-                prefsFailStreak.set(0)
+                prefsFailStreak.set(prefsFailStreakAfter(true, prefsFailStreak.get()))
             }
         }
         if (MonitoringService.isRunning) {
@@ -450,7 +464,8 @@ object Liveness {
     // #2237) dan rantai alarm dibatalkan; coba-ulang tetap
     // ada lewat watchdog periodik BootRestartWorker.
     private fun onPrefsReadFailed(context: Context) {
-        val streak = prefsFailStreak.incrementAndGet()
+        val streak = prefsFailStreakAfter(false, prefsFailStreak.get())
+        prefsFailStreak.set(streak)
         if (!prefsFailExhausted(streak)) {
             schedule(context)
             return

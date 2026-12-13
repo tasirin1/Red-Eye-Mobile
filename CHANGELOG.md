@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Rentetan gagal baca prefs `Liveness` kini direset juga pada DENIED (prefs terbukti terbaca), bukan hanya ALLOWED: kegagalan tak berurutan tak lagi terhitung kumulatif sampai membatalkan rantai liveness; dikunci uji `LivenessTest` (#2368).
+
 - Jalur antre langsung `NotificationForwarderService` kini digerbang pra-login: salvage batch/in-flight dan penyelamatan batal membuang isi notifikasi (tercatat gugur + penanda ditulis) alih-alih mengantre ke login berikutnya, pemberitahuan rebind tak diantre saat pra-login/monitoring mati-jeda, dan hitungan gugur ditahan sampai owner login lagi (#2367).
 
 - `clearCredentialCoreSync` kini mengembalikan hasil commit: Setup menilai, mencoba sekali lagi di gelombang 2, dan memberi tahu owner bila inti kredensial belum bisa dipastikan terhapus dari cakram (#2366).
