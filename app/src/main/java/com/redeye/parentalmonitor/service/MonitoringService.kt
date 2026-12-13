@@ -1803,6 +1803,8 @@ class MonitoringService : Service() {
                         monitorBeatAt = android.os.SystemClock.elapsedRealtime()
                         try {
                             flushPendingAudio()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                         }
                         monitorBeatAt = android.os.SystemClock.elapsedRealtime()
@@ -7966,14 +7968,20 @@ class MonitoringService : Service() {
         serviceScope.launch {
             try {
                 flushPendingAudio()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
             try {
                 flushPendingPhotos()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
             try {
                 flushPendingVideos()
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (_: Exception) {
             }
         }
@@ -9375,8 +9383,9 @@ class MonitoringService : Service() {
         }
         var found = false
         try {
-            try { checkPermissionHealth() } catch (_: Exception) { }
-            try { checkSimIdentity() } catch (_: Exception) { }
+            // Pembatalan diteruskan, tak ditelan (issue #2378).
+            try { checkPermissionHealth() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+            try { checkSimIdentity() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
             val lastSms = try {
                 preferencesManager.lastSmsId
             } catch (_: Exception) {
@@ -12014,7 +12023,7 @@ class MonitoringService : Service() {
             },
                 mainMenu()
             )
-            try { recordDailyFacts(now, dayData) } catch (_: Exception) { }
+            try { recordDailyFacts(now, dayData) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
             // Status, bukan Boolean (issue #825): digest yang
             // TERANTRE pun dihitung terkirim bagi pemanggil penjadwal
             // agar cap tanggalnya maju — Boolean lama membuat proses
@@ -12670,7 +12679,7 @@ class MonitoringService : Service() {
                 curfewFetchFailAt = 0L
                 resetLocFailCount()
                 try { rememberSentLatLon(fix.latitude, fix.longitude, fix.accuracy) } catch (_: Exception) { }
-                try { checkGeofence(fix.latitude, fix.longitude, fix.accuracy, fixAtMs = fix.time) } catch (_: Exception) { }
+                try { checkGeofence(fix.latitude, fix.longitude, fix.accuracy, fixAtMs = fix.time) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
                 pos = Pair(fix.latitude, fix.longitude)
                 posAccuracy = fix.accuracy
                 umurPosisiMenit = 0
@@ -14582,6 +14591,8 @@ class MonitoringService : Service() {
             if (sendToTelegramStatus("⚠️ Gagal memotret: " + Html.escape(clean) + ". $hint") != SendStatus.DROPPED) {
                 preferencesManager.lastCameraErrorNotice = now
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("MonitoringService", "Error sending camera notice: ${redactToken(e.message)}")
         }
@@ -14601,6 +14612,8 @@ class MonitoringService : Service() {
             if (sendToTelegramStatus("⚠️ Unggah $jenis gagal (" + Html.escape(detail) + "). Akan dicoba otomatis.") != SendStatus.DROPPED) {
                 preferencesManager.lastUploadErrorNotice = now
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
             android.util.Log.e("MonitoringService", "Error sending upload notice: ${redactToken(e.message)}")
         }
@@ -14874,6 +14887,8 @@ class MonitoringService : Service() {
             if (sendToTelegramStatus("⚠️ Izin dicabut: " + missing.joinToString(", ") + ". Monitoring buta sebagian — buka Setup di perangkat dan berikan lagi.") != SendStatus.DROPPED) {
                 try { preferencesManager.setPermHealthAlertAtSync(nowMs) } catch (_: Exception) { }
             }
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
         }
     }
@@ -15739,6 +15754,8 @@ class MonitoringService : Service() {
                     keepForRetry = false
                     try {
                         flushPendingAudio()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
                     } catch (_: Exception) {
                     }
                     sendToTelegram("\u26A0\uFE0F Rekaman dibuang — berkas kosong, tak didukung, atau terlalu besar untuk Telegram.")
@@ -15755,6 +15772,8 @@ class MonitoringService : Service() {
                         keepForRetry = true
                         try {
                             flushPendingAudio()
+                        } catch (e: kotlinx.coroutines.CancellationException) {
+                            throw e
                         } catch (_: Exception) {
                         }
                         sendToTelegram("\u26A0\uFE0F Rekaman jadi tapi gagal dikirim. Berkas disimpan untuk dicoba otomatis.")
@@ -16088,7 +16107,7 @@ class MonitoringService : Service() {
                                         // ikut dibuang (issue
                                         // #1747), pola cabang SENT.
                                         if (!videoFile.exists()) hapusTujuanMedia(videoFile)
-                                        try { flushPendingVideos() } catch (_: Exception) { }
+                                        try { flushPendingVideos() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
                                         sendToTelegram("⚠️ Video dibuang — berkas kosong, tak didukung, atau terlalu besar untuk Telegram.")
                                     }
                                     MediaSendOutcome.KEPT -> {
@@ -16096,7 +16115,7 @@ class MonitoringService : Service() {
                                             deleteQuietly(videoFile)
                                             hapusTujuanMedia(videoFile)
                                         } else {
-                                            try { flushPendingVideos() } catch (_: Exception) { }
+                                            try { flushPendingVideos() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
                                             sendToTelegram("⚠️ Video jadi tapi gagal dikirim. Berkas disimpan untuk dicoba otomatis.")
                                         }
                                     }

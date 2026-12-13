@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Sisa `catch (Exception)` di jalur suspend (kesehatan izin/SIM, fakta harian, pagar jam malam, pemberitahuan kamera/unggah, flush audio/video) kini meneruskan `CancellationException` sesuai doktrin pembatalan (#2378).
+
 - Fix kecepatan/akurasi NaN kini ditolak eksplisit gerbang kendaraan (perbandingan NaN selalu false dulu meloloskannya) dan jarak NaN tak lagi dinilai di luar area pagar; dikunci uji `GeofenceLogicTest` (#2377).
 
 - Cache kontak kini ber-epoch invalidasi: muatan potret/per-nomor yang berjalan saat kontak berubah tak lagi menulis hasil pra-perubahan bercap segar (stale sampai 6 jam) — penilaian berikut memuat ulang (#2376).
