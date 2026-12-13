@@ -35,7 +35,11 @@ object Redact {
     // ikut termakan sehingga token berikut lolos); backtracking
     // biasa akan mengalahkan lookahead, jadi segmen tak boleh
     // menyerahkan kembali aksaranya.
-    private val TOKEN_BELAH_SPASI = Regex("[0-9]{5,15}[ \t]*(?::|(?i:%3A))[ \t]*[A-Za-z0-9_-]{0,34}(?:[ \t]+[A-Za-z0-9_-]++(?!(?::|(?i:%3A)))){1,}|[0-9]{5,15}[ \t]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}|[0-9]+[ \t]+[0-9]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}")
+    // Pengulangan segmen dibatasi 40 (issue #2352):
+    // {1,} tak terbatas membuat mesin regex Java
+    // StackOverflow pada prosa ribuan kata sesudah
+    // "12345:" sebelum callback sempat berjalan.
+    private val TOKEN_BELAH_SPASI = Regex("[0-9]{5,15}[ \t]*(?::|(?i:%3A))[ \t]*[A-Za-z0-9_-]{0,34}(?:[ \t]+[A-Za-z0-9_-]++(?!(?::|(?i:%3A)))){1,40}|[0-9]{5,15}[ \t]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}|[0-9]+[ \t]+[0-9]+(?::|(?i:%3A))[A-Za-z0-9_-]{35,}")
     private val SPASI_TAB = Regex("[ \t]+")
     // PIN plaintext berlabel (issue #2287): accessPin tersimpan
     // sejak #2248 berupa hash PBKDF2, jadi replace literal
