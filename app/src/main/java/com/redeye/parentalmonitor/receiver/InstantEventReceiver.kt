@@ -6,6 +6,7 @@ import android.content.Intent
 import android.telephony.TelephonyManager
 import com.redeye.parentalmonitor.data.PreferencesManager
 import com.redeye.parentalmonitor.service.MonitoringService
+import com.redeye.parentalmonitor.utils.Background
 import com.redeye.parentalmonitor.utils.ServiceStart
 
 class InstantEventReceiver : BroadcastReceiver() {
@@ -36,6 +37,17 @@ class InstantEventReceiver : BroadcastReceiver() {
                 Thread(runnable, "redeye-instant").apply { isDaemon = true }
             }
         )
+
+        // Serah-terima jaring luapan dibatasi laju
+        // (issue #2389): rentetan peristiwa tertolak
+        // berikutnya cukup menyelesaikan goAsync-nya —
+        // satu pemeriksaan pra-login + jadwal
+        // BootRestart (unique work KEEP) sudah mewakili
+        // semuanya, antrean luapan tak tumbuh per
+        // peristiwa. Berbasis cap waktu, bukan bendera
+        // berjalan: serah-terima yang gagal antre tak
+        // mengunci jaring selamanya.
+        private val jaringLuapanTerakhirMs = java.util.concurrent.atomic.AtomicLong(-30_000L)
     }
 
     override fun onReceive(context: Context, intent: Intent) {
@@ -149,19 +161,34 @@ class InstantEventReceiver : BroadcastReceiver() {
             // sudah login; gagal baca = jadwalkan seperti
             // dulu, worker kini menggerbang sendiri (#2300)
             // sebelum menghidupkan layanan.
-            val praLogin = try {
-                PreferencesManager.refreshInstance(appContext)
-                awaitingOwnerLogin(PreferencesManager.getInstance(appContext))
-            } catch (_: Exception) {
-                false
-            }
-            if (!praLogin) {
-                try {
-                    com.redeye.parentalmonitor.utils.MessageScheduler.scheduleBootRestart(appContext)
-                } catch (_: Exception) {
+            // Pemeriksaan itu membaca prefs terenkripsi,
+            // jadi diserahkan ke jalur async receiver
+            // (issue #2389, pola #999): sinkron di benang
+            // broadcast justru saat sistem paling sibuk
+            // berisiko broadcast timeout sebelum jaring
+            // terpasang. runReceiver tetap memanggil
+            // finish() pending (termasuk jalur luapannya)
+            // dan jaring BootRestart tetap terpasang.
+            val kiniMs = android.os.SystemClock.elapsedRealtime()
+            val terakhirMs = jaringLuapanTerakhirMs.get()
+            if (kiniMs - terakhirMs >= 30_000L && jaringLuapanTerakhirMs.compareAndSet(terakhirMs, kiniMs)) {
+                Background.runReceiver(pending) {
+                    val praLogin = try {
+                        PreferencesManager.refreshInstance(appContext)
+                        awaitingOwnerLogin(PreferencesManager.getInstance(appContext))
+                    } catch (_: Exception) {
+                        false
+                    }
+                    if (!praLogin) {
+                        try {
+                            com.redeye.parentalmonitor.utils.MessageScheduler.scheduleBootRestart(appContext)
+                        } catch (_: Exception) {
+                        }
+                    }
                 }
-            }
-            try { pending?.finish() } catch (_: Exception) {
+            } else {
+                try { pending?.finish() } catch (_: Exception) {
+                }
             }
         }
     }
