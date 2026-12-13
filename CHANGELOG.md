@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Jalur adopsi upgrade kini menghapus kunci era volatile dan menilai commit-nya SEBELUM menukar store resmi: commit gagal meninggalkan `MemoryPrefs` beserta daftar penghapusannya untuk percobaan berikut, sehingga rahasia yang dihapus saat volatile tak lagi bangkit dari cakram pada SUCCESS berikutnya (#2365).
+
 - Gagal baca SMS/panggilan tak lagi dilaporkan sebagai 0 aktivitas/Aman: `/alertness` menandai skor sebagian dan vonis "tak bisa dinilai penuh", `/weekly` menampilkan "?" untuk sumber yang gagal dibaca (#2364).
 
 - Pemicu SMS/panggilan langsung tak lagi hilang bila kunci data dipegang siklus berkala: hasil cek kini membedakan kunci-sibuk dari tak-ada-data, dan pemicu menunggu-mencoba lagi (plafon ±10 menit) alih-alih membuang pemicu sambil mencap throttle (#2363).

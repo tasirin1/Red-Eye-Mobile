@@ -235,6 +235,51 @@ class PreferencesManager(context: Context) {
                     if (mem != null) syncPrefsInto(fresh, mem, targetNow)
                 } catch (_: Exception) { }
             }
+            if (adopt) {
+                // Jalur adopsi (issue #2253): store persisten
+                // dipakai apa adanya tanpa gabung, jadi
+                // penghapusan volatile yang tercatat tak ikut —
+                // hapus eksplisit di sini, dengan jepretan
+                // segar (tulis ulang sesudah hapus sudah
+                // mengeluarkan kunci dari daftar). Di jalur
+                // gabung, syncPrefsInto sudah membuang kunci
+                // yang tak ada di merged, jadi tak perlu
+                // diulang.
+                // Penghapusan SEBELUM tukar sharedPreferences
+                // (issue #2365): dulu tukar dulu baru hapus,
+                // jadi commit gagal -> FAILED tetapi percobaan
+                // berikut membaca mem = fresh (bukan
+                // MemoryPrefs lama), daftar penghapusan tak
+                // terjangkau, dan rahasia era volatile tetap
+                // hidup di cakram pada SUCCESS berikutnya.
+                // Kini gagal commit meninggalkan MemoryPrefs
+                // sebagai store resmi beserta daftarnya.
+                val removedNow: Set<String> = try { (mem as? MemoryPrefs)?.removedKeysSnapshot() ?: emptySet() } catch (_: Exception) { emptySet() }
+                if (removedNow.isNotEmpty()) {
+                    // Hasil commit dinilai (issue #2338).
+                    val terhapus = try {
+                        val editor = fresh.edit()
+                        for (key in removedNow) editor.remove(key)
+                        editor.commit()
+                    } catch (_: Exception) { false }
+                    if (!terhapus) return UpgradeResult.FAILED
+                    // Tulis ulang yang mendarat di mem selama
+                    // penghapusan berjalan adalah nilai baru,
+                    // bukan rahasia lama: bawa ke fresh agar
+                    // tukar di bawah tak menelannya.
+                    val tulisUlang: Map<String, Any?> = try {
+                        HashMap(mem?.all ?: emptyMap<String, Any?>()).filterKeys { it in removedNow }
+                    } catch (_: Exception) { emptyMap() }
+                    if (tulisUlang.isNotEmpty()) {
+                        val terbawa = try {
+                            val editor = fresh.edit()
+                            for ((key, value) in tulisUlang) putEntryInto(editor, key, value)
+                            editor.commit()
+                        } catch (_: Exception) { false }
+                        if (!terbawa) return UpgradeResult.FAILED
+                    }
+                }
+            }
             val baseMem: Map<String, Any?> = try { HashMap(mem?.all ?: emptyMap<String, Any?>()) } catch (_: Exception) { emptyMap<String, Any?>() }
             val baseFresh: Map<String, Any?> = try { HashMap(fresh.all) } catch (_: Exception) { emptyMap<String, Any?>() }
             sharedPreferences = fresh
@@ -253,34 +298,6 @@ class PreferencesManager(context: Context) {
             // menimpa log gabungan dengan isi cermin
             // volatile saja bila cermin ini bertahan.
             synchronized(auditLock) { auditMirror = null }
-            if (adopt) {
-                // Jalur adopsi (issue #2253): store persisten
-                // dipakai apa adanya tanpa gabung, jadi
-                // penghapusan volatile yang tercatat tak ikut —
-                // hapus eksplisit di sini, dengan jepretan
-                // segar (tulis ulang sesudah hapus sudah
-                // mengeluarkan kunci dari daftar). Di jalur
-                // gabung, syncPrefsInto sudah membuang kunci
-                // yang tak ada di merged, jadi tak perlu
-                // diulang.
-                val removedNow: Set<String> = try { (mem as? MemoryPrefs)?.removedKeysSnapshot() ?: emptySet() } catch (_: Exception) { emptySet() }
-                if (removedNow.isNotEmpty()) {
-                    // Hasil commit dinilai (issue #2338):
-                    // penghapusan rahasia era volatile yang
-                    // gagal commit tak boleh dinyatakan
-                    // upgrade sukses — rahasia itu bangkit
-                    // dari cakram sesudah proses mati.
-                    // FAILED membuat pemanggil mencoba lagi;
-                    // daftar penghapusan masih tercatat di
-                    // MemoryPrefs untuk percobaan berikut.
-                    val terhapus = try {
-                        val editor = fresh.edit()
-                        for (key in removedNow) editor.remove(key)
-                        editor.commit()
-                    } catch (_: Exception) { false }
-                    if (!terhapus) return UpgradeResult.FAILED
-                }
-            }
             if (!adopt) {
                 var guard = 0
                 var stablePasses = 0
