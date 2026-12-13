@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cap probe reset-basis provider kini hanya ditulis bila sisi SMS DAN sisi panggilan sama-sama tanpa galat: try keduanya terpisah, sehingga galat probe SMS yang ditelan catch-nya sendiri dulu tetap membuat sisi panggilan menulis cap 15 menit dan deteksi ganti basis SMS tertunda penuh — menyalahi maksud #2171 (#2315).
+
 - Sisa jendela batal restore tertahan kini berplafon 60 detik (`RESTORE_CANCEL_WINDOW_MS`): tenggat jam dinding yang jamnya dimundurkan sesudah catatan disimpan dulu membuat `delay(sisa)` berjam-jam sampai berhari-hari sehingga restore tervalidasi tak pernah diterapkan dan akhirnya gugur sebagai zombi (#2314).
 
 - Starter loop pengumpul kini idempoten per loop: `startPeriodicLoops()`/`startCameraLoop()`/`startPatrolLoop()` melewati loop yang masih aktif, sehingga `startCollectionLoopsIfNeeded()` sesudah login tak lagi menduplikasi loop yang hidup bila hanya satu loop yang hilang (patroli/cek ganda, kamera berebut) — regresi #2307 yang komentarnya mengklaim hanya job hilang yang dibuat (#2313).

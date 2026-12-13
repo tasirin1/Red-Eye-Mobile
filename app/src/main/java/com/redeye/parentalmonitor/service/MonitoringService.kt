@@ -8956,6 +8956,11 @@ class MonitoringService : Service() {
             nowP - providerProbeAt >= 15 * 60_000L ||
                 providerProbeSms != probeSmsCursor || providerProbeCall != probeCallCursor
         }
+        // Keberhasilan sisi SMS dicatat terpisah (issue
+        // #2315): try SMS dan try panggilan terpisah, jadi
+        // galat SMS yang ditelan catch-nya sendiri dulu tetap
+        // membuat sisi panggilan menulis cap 15 menit.
+        var probeSmsOk = true
         try {
             val smsCursor = preferencesManager.lastSmsId
             if (smsCursor > 0L && probeDue) {
@@ -9021,6 +9026,7 @@ class MonitoringService : Service() {
                 // seolah jangkar/reset terjadi.
             }
         } catch (_: Exception) {
+            probeSmsOk = false
         }
         try {
             val callCursor = preferencesManager.lastCallId
@@ -9073,7 +9079,9 @@ class MonitoringService : Service() {
             // sekarang (issue #2171). Galat di mana pun di
             // atas melompat ke catch dan cap tak ditulis,
             // jadi probe dicoba lagi siklus berikutnya.
-            if (probeDue) {
+            // Sisi SMS dinilai lewat probeSmsOk (issue
+            // #2315) karena try-nya terpisah dari sisi ini.
+            if (probeDue && probeSmsOk) {
                 synchronized(providerProbeLock) {
                     providerProbeAt = android.os.SystemClock.elapsedRealtime()
                     providerProbeSms = try { preferencesManager.lastSmsId } catch (_: Exception) { providerProbeSms }
