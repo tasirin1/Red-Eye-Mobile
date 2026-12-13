@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Gagal baca provider SMS/panggilan tak lagi dibaca sebagai "kosong": cek begadang tak menandai hari selesai bila salah satu sumber gagal dibaca (dicoba lagi siklus berikutnya dalam jendela 05–11), dan digest harian terjadwal gugur tanpa memajukan cap tanggal bila sumbernya gagal — versi manual tetap terkirim dengan penanda `?` pada sumber yang gagal, bukan angka 0 yang menyesatkan (#2316).
+
 - Cap probe reset-basis provider kini hanya ditulis bila sisi SMS DAN sisi panggilan sama-sama tanpa galat: try keduanya terpisah, sehingga galat probe SMS yang ditelan catch-nya sendiri dulu tetap membuat sisi panggilan menulis cap 15 menit dan deteksi ganti basis SMS tertunda penuh — menyalahi maksud #2171 (#2315).
 
 - Sisa jendela batal restore tertahan kini berplafon 60 detik (`RESTORE_CANCEL_WINDOW_MS`): tenggat jam dinding yang jamnya dimundurkan sesudah catatan disimpan dulu membuat `delay(sisa)` berjam-jam sampai berhari-hari sehingga restore tervalidasi tak pernah diterapkan dan akhirnya gugur sebagai zombi (#2314).

@@ -11758,8 +11758,17 @@ class MonitoringService : Service() {
             val eventSummary = eventScan.first
             val dayData = usageDayData(now, eventSummary?.let { eventScan.second })
             val since = now - 24 * 60 * 60_000L
-            val sms = try { smsRepository.getRecentSmsSince(since, 201) } catch (_: Exception) { emptyList() }
-            val calls = try { callLogRepository.getCallsSince(since, 201) } catch (_: Exception) { emptyList() }
+            // Gagal baca bukan "0 aktivitas" (issue #2316):
+            // digest terjadwal yang sumbernya gagal dibaca
+            // dulu terkirim sebagai laporan kosong dan cap
+            // tanggalnya maju — kini gugur agar dicoba lagi
+            // siklus berikutnya; versi manual tetap terkirim
+            // dengan penanda "?" pada sumber yang gagal.
+            var smsGagal = false
+            var callsGagal = false
+            val sms = try { smsRepository.getRecentSmsSince(since, 201) } catch (_: Exception) { smsGagal = true; emptyList() }
+            val calls = try { callLogRepository.getCallsSince(since, 201) } catch (_: Exception) { callsGagal = true; emptyList() }
+            if (!manual && (smsGagal || callsGagal)) return false
             val freq = HashMap<String, Int>()
             for (s in sms.take(200)) {
                 val d = s.address.filter { it.isDigit() }.takeLast(10)
@@ -11803,7 +11812,7 @@ class MonitoringService : Service() {
                         for (line in sorotan) appendLine("• $line")
                     }
                 } catch (_: Exception) { }
-                appendLine("SMS 24 jam: ${if (sms.size > 200) "200+" else "${sms.size}"}, Panggilan: ${if (calls.size > 200) "200+" else "${calls.size}"}${if (sms.size > 200 || calls.size > 200) " (dari 200 terakhir)" else ""}")
+                appendLine("SMS 24 jam: ${if (smsGagal) "?" else if (sms.size > 200) "200+" else "${sms.size}"}, Panggilan: ${if (callsGagal) "?" else if (calls.size > 200) "200+" else "${calls.size}"}${if (sms.size > 200 || calls.size > 200) " (dari 200 terakhir)" else ""}")
                 if (top.isEmpty()) appendLine("Kontak teratas: -") else appendLine("Teratas: " + top.joinToString(", ") { it.key + " (${it.value}x)" })
                 if (watch.isNotEmpty() || hits > 0) appendLine("Kena pantau: $hits")
                 try { screenTimeSummaryFrom(dayData)?.let { appendLine(it) } } catch (_: Exception) { }
@@ -12252,6 +12261,11 @@ class MonitoringService : Service() {
             val since = now - 24 * 60 * 60_000L
             var nights = 0
             var capped = false
+            // Gagal baca bukan "kosong" (issue #2316):
+            // provider/izin yang melempar dulu menghasilkan
+            // nights=0 lalu hari ditandai selesai — alert
+            // begadang hilang permanen hari itu.
+            var bacaGagal = false
             try {
                 val recentSms = smsRepository.getRecentSmsSince(since, 201)
                 if (recentSms.size > 200) capped = true
@@ -12260,6 +12274,7 @@ class MonitoringService : Service() {
                     if (hh >= 23 || hh in 0..4) nights++
                 }
             } catch (_: Exception) {
+                bacaGagal = true
             }
             try {
                 val recentCalls = callLogRepository.getCallsSince(since, 201)
@@ -12270,8 +12285,11 @@ class MonitoringService : Service() {
                     if (hh >= 23 || hh in 0..4) nights++
                 }
             } catch (_: Exception) {
+                bacaGagal = true
             }
             if (nights < 10) {
+                if (bacaGagal) return
+
                 try { preferencesManager.setBegadangDone(key, now) } catch (_: Exception) { }
                 return
             }
