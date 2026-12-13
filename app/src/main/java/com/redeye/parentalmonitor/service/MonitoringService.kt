@@ -1844,7 +1844,7 @@ class MonitoringService : Service() {
     // (batas total sama seperti #918: 12 x 5 detik, sesudah
     // itu tetap jalan sebagai jalan keluar) dan hanya menyala
     // bila belum ada pengganti lain yang terpasang.
-    private fun relaunchAfterJoin(old: Job?, start: () -> Unit, current: () -> Job?, pending: () -> Job?, pendingTarget: () -> Job?, track: (Job) -> Unit) {
+    private fun relaunchAfterJoin(old: Job?, start: () -> Unit, current: () -> Job?, pending: () -> Job?, pendingTarget: () -> Job?, track: (Job, Job?) -> Unit) {
         // Penanda selesai yang benar adalah isCompleted (issue
         // #1012): isActive sudah false sejak cancel() dipanggil
         // (state Cancelling) walau korutin lama belum tuntas,
@@ -1867,6 +1867,13 @@ class MonitoringService : Service() {
             val menunggu = pending()
             if (menunggu != null && !menunggu.isCompleted && pendingTarget() === old) return
             try { old.cancel() } catch (_: Exception) { }
+            // Target dedup = old yang ditunggu, diteruskan
+            // eksplisit (issue #2372): lambda track yang
+            // membaca field saat ini bisa mencatat job baru
+            // yang sudah menggantikan field, sehingga
+            // restart berikutnya untuk job baru tertelan
+            // dedup padahal relauncher ini tak akan
+            // menyalakannya (current() === old gagal).
             track(serviceScope.launch {
                 var percobaan = 0
                 while (percobaan < 12) {
@@ -1882,7 +1889,7 @@ class MonitoringService : Service() {
                 }
                 if (!isActive) return@launch
                 if (current() === old) start()
-            })
+            }, old)
         }
     }
 
@@ -1896,7 +1903,7 @@ class MonitoringService : Service() {
         if (safeModeNow && safeModeAktif()) return
         relaunchAfterJoin(cameraJob, { startCameraLoop() }, { cameraJob },
             { cameraRelaunchJob }, { cameraRelaunchTarget },
-            { job -> cameraRelaunchJob = job; cameraRelaunchTarget = cameraJob })
+            { job, target -> cameraRelaunchJob = job; cameraRelaunchTarget = target })
     }
 
     private fun startCameraLoop() {
@@ -2023,7 +2030,7 @@ class MonitoringService : Service() {
         if (safeModeNow && safeModeAktif()) return
         relaunchAfterJoin(patrolJob, { startPatrolLoop() }, { patrolJob },
             { patrolRelaunchJob }, { patrolRelaunchTarget },
-            { job -> patrolRelaunchJob = job; patrolRelaunchTarget = patrolJob })
+            { job, target -> patrolRelaunchJob = job; patrolRelaunchTarget = target })
     }
 
     private fun startPatrolLoop() {

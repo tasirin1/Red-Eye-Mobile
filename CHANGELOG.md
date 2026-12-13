@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Dedup relauncher loop kini mencatat job lama yang benar-benar ditunggu (diteruskan eksplisit), bukan field saat ini yang bisa sudah diganti job baru — permintaan restart berikutnya tak lagi tertelan dedup (#2372).
+
 - Jawaban prompt input perintah laporan (`/contacts`, `/history`, `/screentime`) kini direncanakan ke fase 2 dan berjalan di `queryLock` seperti perintah biasa, bukan dieksekusi bersarang menahan `commandLock` (#2371).
 
 - Pendaftaran ulang sensor gerak di `onTrigger` kini di bawah kunci yang sama dengan pembatalannya: listener yang sudah dibatalkan di `onDestroy` tak lagi bisa mendaftar ulang dan bocor menahan service mati (#2370).
