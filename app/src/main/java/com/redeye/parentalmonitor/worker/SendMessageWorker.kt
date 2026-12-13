@@ -918,10 +918,16 @@ class SendMessageWorker(
         // dari kemajuan potongan (arah gagal aman: tunda,
         // bukan ganda dan bukan hilang).
         var remainderId: String? = null
-        fun queueRemainder(fromIdx: Int): Boolean {
+        // Anggaran retry hanya dibakar kegagalan transien
+        // (issue #2323): 429/auth/tenggat/pembatalan/ganti
+        // kredensial bukan kesalahan pesan — dulu semua
+        // remainder lahir retryCount+1 sehingga laporan
+        // panjang yang berulang kena 429 akhirnya dibuang
+        // sebagai gagal permanen.
+        fun queueRemainder(fromIdx: Int, bakarAnggaran: Boolean = false): Boolean {
             if (genStale()) return false
             val id = try {
-                messageQueue.addMessageReturningId(parts.subList(fromIdx, parts.size).joinToString(""), priority, retryCount = retryCount + 1)
+                messageQueue.addMessageReturningId(parts.subList(fromIdx, parts.size).joinToString(""), priority, retryCount = if (bakarAnggaran) retryCount + 1 else retryCount)
             } catch (_: Exception) {
                 null
             }
@@ -1169,7 +1175,7 @@ class SendMessageWorker(
                 SendOutcome.Failed -> {
                     failed++
                     if (idx > 0 && !failedKept) {
-                        failedKept = queueRemainder(idx)
+                        failedKept = queueRemainder(idx, bakarAnggaran = true)
                         if (failedKept) {
                             // Audit 2260: asal dibuktikan
                             // terhapus di sini (bukan hanya
