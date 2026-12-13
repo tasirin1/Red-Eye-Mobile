@@ -1739,7 +1739,13 @@ class MonitoringService : Service() {
         // watchdog; loop dinyalakan lagi sesudah owner /login
         // (startCollectionLoopsIfNeeded) atau watchdog.
         if (awaitingOwnerLogin()) return
-        val monitoring = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        // Starter idempoten per loop (issue #2313): loop
+        // yang masih aktif tak dibuatkan duplikatnya —
+        // startCollectionLoopsIfNeeded memanggil fungsi ini
+        // utuh bila SATU loop hilang, dan loop lama yang
+        // masih hidup dulu tetap jalan bersama duplikatnya
+        // sampai puncak iterasi berikutnya.
+        val monitoring = if (monitoringJob?.isActive == true) null else serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             while (isActive && (monitoringJob == null || monitoringJob === self)) {
                 try {
@@ -1800,8 +1806,10 @@ class MonitoringService : Service() {
                 }
             }
         }
-        monitoringJob = monitoring
-        monitoring.start()
+        if (monitoring != null) {
+            monitoringJob = monitoring
+            monitoring.start()
+        }
         daftarSensorGerak()
         startCameraLoop()
         startPatrolLoop()
@@ -1872,6 +1880,7 @@ class MonitoringService : Service() {
     }
 
     private fun startCameraLoop() {
+        if (cameraJob?.isActive == true) return
         val camera = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             var resumeLiftGagal = 0
@@ -1996,6 +2005,7 @@ class MonitoringService : Service() {
     }
 
     private fun startPatrolLoop() {
+        if (patrolJob?.isActive == true) return
         val patrol = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             var firstRound = true

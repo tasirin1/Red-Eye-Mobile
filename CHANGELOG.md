@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Starter loop pengumpul kini idempoten per loop: `startPeriodicLoops()`/`startCameraLoop()`/`startPatrolLoop()` melewati loop yang masih aktif, sehingga `startCollectionLoopsIfNeeded()` sesudah login tak lagi menduplikasi loop yang hidup bila hanya satu loop yang hilang (patroli/cek ganda, kamera berebut) — regresi #2307 yang komentarnya mengklaim hanya job hilang yang dibuat (#2313).
+
 - Listener sensor gerak signifikan kini disimpan dan dibatalkan di `onDestroy` (`cancelTriggerSensor`), pendaftaran di bawah kunci dan penanda `@Volatile`: sebelumnya listener hanya variabel lokal yang mendaftar ulang dirinya selamanya, sehingga tiap instans service yang hancur-lahir lagi dalam proses yang sama meninggalkan listener yatim yang menahan instans lama dan tetap aktif walau monitoring dihentikan (#2312).
 
 ## [1.6.725] - 2026-12-08
