@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Plafon 16 benang luapan receiver kini benar-benar berpagar termasuk jalur serah terima: benang handoff per penolakan dihapus, tugas luapan menunggu di antrean penguras daemon berplafon 16 — tak ada kerja berat di benang broadcast dan tak ada tugas hilang (`finish()` tetap terpanggil); dikunci uji `BackgroundTest` (#2369).
+
 - Rentetan gagal baca prefs `Liveness` kini direset juga pada DENIED (prefs terbukti terbaca), bukan hanya ALLOWED: kegagalan tak berurutan tak lagi terhitung kumulatif sampai membatalkan rantai liveness; dikunci uji `LivenessTest` (#2368).
 
 - Jalur antre langsung `NotificationForwarderService` kini digerbang pra-login: salvage batch/in-flight dan penyelamatan batal membuang isi notifikasi (tercatat gugur + penanda ditulis) alih-alih mengantre ke login berikutnya, pemberitahuan rebind tak diantre saat pra-login/monitoring mati-jeda, dan hitungan gugur ditahan sampai owner login lagi (#2367).

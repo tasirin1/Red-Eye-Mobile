@@ -40,37 +40,66 @@ object Background {
     private val benangLuapanAktif = java.util.concurrent.atomic.AtomicInteger(0)
     private const val MAX_BENANG_LUAPAN = 16
 
-    private val receiverOverflow: java.util.concurrent.ExecutorService = java.util.concurrent.ThreadPoolExecutor(
-        0, 1, 60L, java.util.concurrent.TimeUnit.SECONDS,
-        java.util.concurrent.LinkedBlockingQueue(64),
-        java.util.concurrent.ThreadFactory { r -> Thread(r, "RedEyeRecvOvf").apply { isDaemon = true } },
-        java.util.concurrent.RejectedExecutionHandler { r, _ ->
-            val terhitung = Runnable {
-                try { r.run() } finally { benangLuapanAktif.decrementAndGet() }
-            }
-            if (benangLuapanAktif.incrementAndGet() > MAX_BENANG_LUAPAN) {
-                benangLuapanAktif.decrementAndGet()
-                try { r.run() } catch (_: Throwable) {
-                }
-            } else try {
-                Thread(terhitung, "RedEyeRecvOvfX").apply { isDaemon = true }.start()
-            } catch (_: Throwable) {
-                benangLuapanAktif.decrementAndGet()
-                // Kelas Error (mis. OutOfMemoryError saat
-                // membuat benang) BUKAN Exception (issue
-                // #1725): tangkapan Exception saja membuat
-                // tugas hilang senyap — finish()
-                // pendingResult tak pernah terpanggil —
-                // dan Error-nya merambat ke benang
-                // pemanggil broadcast. Jalan terakhir:
-                // jalankan tugasnya di sini dengan
-                // penjaga penuh; finish() tetap terpanggil
-                // walau keadaannya sudah sekarat.
-                try { r.run() } catch (_: Throwable) {
-                }
-            }
+    // Keputusan murni plafon benang luapan (issue #2369):
+    // benang penguras baru hanya bila yang aktif di bawah
+    // plafon — termasuk benang serah terima lama, yang
+    // kini tak ada lagi.
+    fun perluBenangLuapanBaru(aktif: Int, maks: Int = MAX_BENANG_LUAPAN): Boolean = aktif < maks
+
+    // Antrean luapan + penguras berpagar (issue #2369):
+    // bentuk lama (pool luapan 1 benang antrean 64 +
+    // benang handoff per penolakan #1745 + jalan-terakhir
+    // di tempat di atas plafon #1726) membuat plafon 16
+    // hanya menghitung benang RedEyeRecvOvfX — benang
+    // handoff tak terbatas jumlahnya dan masing-masing
+    // menjalankan pekerjaan berat saat plafon terlampaui.
+    // Kini penolakan receivers cukup menawarkan tugas ke
+    // antrean ini (tak pernah menjalankan kerja berat di
+    // benang broadcast) dan penguras daemon yang aktif
+    // dibatasi plafon yang sama; tugas di atas plafon
+    // MENUNGGU di antrean, bukan berjalan di benang baru
+    // dan bukan hilang — finish() pendingResult tetap
+    // terpanggil saat tugas akhirnya jalan. Penguras
+    // keluar sesudah 60 detik antrean kosong.
+    private val antreLuapan = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+
+    private fun serahkanLuapan(r: Runnable) {
+        antreLuapan.offer(r)
+        if (!perluBenangLuapanBaru(benangLuapanAktif.incrementAndGet() - 1)) {
+            benangLuapanAktif.decrementAndGet()
+            return
         }
-    )
+        try {
+            Thread({
+                try {
+                    while (true) {
+                        val tugas = antreLuapan.poll(60L, java.util.concurrent.TimeUnit.SECONDS) ?: break
+                        try { tugas.run() } catch (_: Throwable) {
+                        }
+                    }
+                } catch (_: Throwable) {
+                } finally {
+                    benangLuapanAktif.decrementAndGet()
+                    // Tugas yang mendarat tepat saat penguras
+                    // terakhir keluar tak boleh yatim:
+                    // serahkan ulang penanda kosong untuk
+                    // memicu penguras pengganti bila antrean
+                    // ternyata tak kosong.
+                    if (antreLuapan.isNotEmpty() && benangLuapanAktif.get() == 0) {
+                        val sisa = antreLuapan.poll()
+                        if (sisa != null) serahkanLuapan(sisa)
+                    }
+                }
+            }, "RedEyeRecvOvfX").apply { isDaemon = true }.start()
+        } catch (_: Throwable) {
+            // Pembuatan benang gagal (kelas Error, pola
+            // #1725): tugas tetap di antrean dan penguras
+            // berikutnya (penyerahan selanjutnya) akan
+            // mengambilnya — tak dijalankan di benang
+            // pemanggil broadcast dan tak hilang.
+            benangLuapanAktif.decrementAndGet()
+        }
+    }
 
     // Maks 3 benang (issue #1016, diperbaiki #1032): dulu
     // SATU benang bersama untuk semua receiver — pekerjaan
@@ -102,27 +131,13 @@ object Background {
         // terserial, tidak pernah di benang pemanggil, dan
         // tidak lagi mencuri jalur pool kritis.
         java.util.concurrent.RejectedExecutionHandler { r, _ ->
-            // Serah terima lewat benang daemon lepas
-            // (issue #1745): execute() langsung dari
-            // handler ini menjalankan handler penolakan
-            // receiverOverflow DI BENANG INI — benang
-            // utama broadcast, satu-satunya pemanggil
-            // rantai ini — dan di atas plafon jalan-
-            // terakhir (#1726) handler itu menjalankan
-            // pekerjaan receiver berat di tempat, di
-            // benang utama. Benang serah terima berumur
-            // satu panggilan execute() membuat seluruh
-            // rantai penolakan sesudahnya mendarat di
-            // benang daemon, tak pernah di pemanggil.
-            try {
-                Thread({
-                    try { receiverOverflow.execute(r) } catch (_: Exception) { }
-                }, "RedEyeRecvHandoff").apply { isDaemon = true }.start()
-            } catch (_: Throwable) {
-                // Pembuatan benang gagal (kelas Error):
-                // jalan lama adalah satu-satunya sisa.
-                try { receiverOverflow.execute(r) } catch (_: Exception) { }
-            }
+            // Serah ke antrean luapan berpagar (issue
+            // #2369, menggantikan benang handoff #1745):
+            // offer() tak menjalankan kerja apa pun di
+            // benang broadcast ini, dan jumlah penguras
+            // yang menjalankan tugas luapan dibatasi
+            // plafon 16 termasuk semua jalur.
+            serahkanLuapan(r)
         }
     )
 
