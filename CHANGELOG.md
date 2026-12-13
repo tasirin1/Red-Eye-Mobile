@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kode bergrup residu privasi kini tertutup: grup pertama lebih panjang dari 8 aksara, pemisah `/` dan `,`, serta kode sampai 16 grup — dulu lolos gerbang tanpa kata kunci atau bocor grup ekornya; dikunci uji baru, kontrol jinak (`HEMAT-50`, `AB-12`) tetap utuh (#2346).
+
 - `sendDropNotice` tak lagi menelan `CancellationException`: worker yang dibatalkan tak mengantre kabar gugur sesudah batal (#2345).
 
 - Coba-ulang registrasi receiver layar aksesibilitas kini tersimpan dan dibatalkan saat layanan di-release, serta memeriksa flag `released` sebelum mendaftar: receiver tak lagi bocor pada layanan yang sudah di-unbind (#2344).

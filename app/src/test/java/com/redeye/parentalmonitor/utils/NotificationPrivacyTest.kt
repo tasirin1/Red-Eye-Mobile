@@ -296,6 +296,23 @@ class NotificationPrivacyTest {
     }
 
     @Test
+    fun residu2346GrupPanjangPemisahBaruDanSembilanGrup() {
+        // Tanpa kata kunci: gerbang + mask sama-sama menutup.
+        assertTrue(NotificationPrivacy.shouldMask("AB12CD34EF-GH56-IJ78"))
+        assertEquals("••••", NotificationPrivacy.mask("AB12CD34EF-GH56-IJ78"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12/CD34/EF56"))
+        assertEquals("••••", NotificationPrivacy.mask("AB12/CD34/EF56"))
+        assertTrue(NotificationPrivacy.shouldMask("AB12,CD34,EF56"))
+        assertEquals("••••", NotificationPrivacy.mask("AB12,CD34,EF56"))
+        val sembilan = "AA11-BB22-CC33-DD44-EE55-FF66-GG77-HH88-II99"
+        assertTrue(NotificationPrivacy.shouldMask(sembilan))
+        assertEquals("••••", NotificationPrivacy.mask(sembilan))
+        // Kontrol jinak tetap utuh.
+        assertFalse(NotificationPrivacy.shouldMask("HEMAT-50"))
+        assertFalse(NotificationPrivacy.shouldMask("AB-12"))
+    }
+
+    @Test
     fun leavesNonOtpTextUntouched() {
         val text = "Pesan biasa tanpa angka"
         assertEquals(text, NotificationPrivacy.mask(text))

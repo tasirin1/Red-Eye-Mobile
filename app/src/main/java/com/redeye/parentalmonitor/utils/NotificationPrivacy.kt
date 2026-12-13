@@ -65,7 +65,12 @@ object NotificationPrivacy {
     // issue #2308: "AB12：CD34：EF56" dulu lolos dari mask()
     // sekalipun karena kedua pemisah #2301 ini belum dikenal
     // pola grup — residu #2301 di level pola grup.
-    private val GROUPED_CODES = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,8}(?:[-._:\\uFF1A\\u060C][\\p{L}\\p{N}]{2,8}){2,7}(?![\\p{L}\\p{N}])")
+    // Grup lebih panjang, pemisah / dan ,, dan grup lebih
+    // banyak (issue #2346): grup pertama 10 aksara
+    // ("AB12CD34EF-GH56-IJ78"), pemisah garis-miring/koma
+    // yang dikenal DIGIT_GROUPS, dan kode 9 grup dulu
+    // lolos gerbang atau bocor grup ekornya.
+    private val GROUPED_CODES = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,16}(?:[-._:/,\\uFF1A\\u060C][\\p{L}\\p{N}]{2,16}){2,15}(?![\\p{L}\\p{N}])")
     // Kode bergrup DUA segmen dengan pemisah lebar penuh /
     // koma Arab saja (issue #2308): "AB12：CD34" hanya punya
     // 2 grup sehingga GROUPED_CODES ({2,7} pengulangan =
@@ -75,7 +80,7 @@ object NotificationPrivacy {
     // dibuka di sini hanya pemisah yang praktis tak pernah
     // muncul di teks biasa, dan saringan campuran huruf+angka
     // di mask()/hasGroupedCode() tetap berlaku.
-    private val GROUPED_CODES_TWO = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,8}[\\uFF1A\\u060C][\\p{L}\\p{N}]{2,8}(?![\\p{L}\\p{N}])")
+    private val GROUPED_CODES_TWO = Regex("(?<![\\p{L}\\p{N}])[\\p{L}\\p{N}]{2,16}[\\uFF1A\\u060C][\\p{L}\\p{N}]{2,16}(?![\\p{L}\\p{N}])")
     // Varian pemisah spasi hanya untuk grup yang SETIAP grupnya campuran
     // huruf+angka (AB12 CD34 EF56) — grup murni berspasi (alamat
     // "RT 04 RW 05", "AB 12 CD 34") sengaja tidak ditopeng (issue #694).
@@ -84,7 +89,7 @@ object NotificationPrivacy {
     // grup campuran berpisah \u200C/\u200D/\uFEFF/\u00AD
     // dulu lolos gerbang karena hanya \u200B yang dikenal — residu #2309
     // yang sama seperti DIGIT_GROUPS; kini menyamai ZERO_WIDTH_REGEX.
-    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})(?:[ \\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B\\u200C\\u200D\\uFEFF\\u00AD](?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,8})){2,7}(?![\\p{L}\\p{N}])")
+    private val GROUPED_CODES_SPACED = Regex("(?<![\\p{L}\\p{N}])(?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,16})(?:[ \\t\\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u200B\\u200C\\u200D\\uFEFF\\u00AD](?:(?=[\\p{L}\\p{N}]*\\p{L})(?=[\\p{L}\\p{N}]*\\p{N})[\\p{L}\\p{N}]{2,16})){2,15}(?![\\p{L}\\p{N}])")
 
     fun isOtp(text: String): Boolean = OTP_PATTERN.containsMatchIn(text)
 
