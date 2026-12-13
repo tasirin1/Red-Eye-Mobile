@@ -234,6 +234,25 @@ class RedactTest {
     }
 
     @Test
+    fun pinBerlabelPemisahLebarDanPinCodeDitopeng() {
+        // #2391: pemisah label-digit >4 aksara (JSON
+        // pretty-print) dan bentuk "pin code" dulu lolos
+        // utuh; deret tak berlabel/epoch dan deret di luar
+        // 6-12 digit tetap utuh (doktrin #1190).
+        val hashPin = "pbkdf2\$100000\$" + "ab".repeat(16) + "\$" + "cd".repeat(32)
+        assertEquals("{\"accessPin\":\n  \"***\"}", Redact.token("{\"accessPin\":\n  \"123456\"}", hashPin))
+        assertEquals("{\"accessPin\" :\n        \"***\"}", Redact.token("{\"accessPin\" :\n        \"123456\"}", hashPin))
+        assertEquals("pin code ***", Redact.token("pin code 123456", hashPin))
+        assertEquals("PIN code: ***", Redact.token("PIN code: 123456", hashPin))
+        assertEquals("pincode ***", Redact.token("pincode 123456", hashPin))
+        assertEquals("access pin ***", Redact.token("access pin 123456", hashPin))
+        assertEquals("epoch 1730000000 ok", Redact.token("epoch 1730000000 ok", hashPin))
+        assertEquals("pin code 12345", Redact.token("pin code 12345", hashPin))
+        assertEquals("pin code 1234567890123", Redact.token("pin code 1234567890123", hashPin))
+        assertEquals("PIN salah 3 kali", Redact.token("PIN salah 3 kali", hashPin))
+    }
+
+    @Test
     fun chatIdCadanganAktifBilaSemuaRahasiaKosong() {
         // #2288: CrashReporter selalu menyerahkan array 7 elemen;
         // bila belum terkonfigurasi semuanya "" — array tak kosong

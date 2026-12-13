@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Redaksi PIN berlabel kini menutup pemisah label-digit sampai 16 aksara non-alfanumerik (JSON pretty-print) dan bentuk label `pin code`/`pincode`/`access pin`: PIN plaintext 6–12 digit pada bentuk itu tak lagi lolos, deret tak berlabel/epoch dan deret di luar 6–12 digit tetap utuh; dikunci uji `RedactTest` (#2391).
+
 - Teardown kamera berpenjaga identitas kini per-field (sesi/device/reader/surface/texture): satu field yang sudah diganti capture baru tak lagi membatalkan penutupan milik sesi selesai yang lain (objek yatimnya ditutup langsung), milik capture baru tak ikut tertutup, dan benang latar hanya dihentikan bila tak ada capture baru berjalan (#2390).
 
 - Jalur executor-penuh `InstantEventReceiver` tak lagi membaca prefs terenkripsi sinkron di benang broadcast: pemeriksaan pra-login + jaring BootRestart diserahkan ke jalur async receiver (dibatasi laju 30 detik per serah-terima), `finish()` goAsync tetap terpanggil di semua cabang (#2389).

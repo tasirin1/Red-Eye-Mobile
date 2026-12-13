@@ -51,7 +51,14 @@ object Redact {
     // menutup bentuk berlabelnya. Deret tanpa label sengaja
     // TIDAK ditutup (doktrin #1190: epoch detik, update_id).
     // Batas kata mengecualikan "mapping"/"pinDropped".
-    private val PIN_BERLABEL = Regex("(?i)(?<![A-Za-z])(accessPin|pin)(?![A-Za-z])[^0-9A-Za-z]{0,4}[0-9]+(?![0-9])")
+    // Pemisah dilebarkan 4 -> 16 aksara non-alfanumerik
+    // (issue #2391): JSON pretty-print
+    // accessPin":\n  "123456" berpemisah 6 aksara (indentasi
+    // dalam bisa lebih) dulu lolos; kata di antara label
+    // dan digit tetap memutus pola ("PIN salah 3 kali").
+    // Bentuk label "pin code"/"pincode"/"access pin" ikut
+    // ditutup; panjang digit tetap dinilai 6-12 di bawah.
+    private val PIN_BERLABEL = Regex("(?i)(?<![A-Za-z])(access[ \\t_-]?pin|pin[ \\t_-]?code|pin)(?![A-Za-z])[^0-9A-Za-z]{0,16}[0-9]+(?![0-9])")
 
     // Audit 2287: hanya deret 6-12 digit (panjang PIN sah,
     // AccessPin.MIN/MAX_LENGTH) yang ditopeng; deret lebih
