@@ -19,6 +19,12 @@ object MessageScheduler {
     private const val BOOT_WATCHDOG_WORK = "monitoring_watchdog"
     private const val MAX_OUTSTANDING_SEND = 3
     private const val SEND_SKIP_SELF_HEAL_MS = 10 * 60_000L
+    // Satu kunci untuk penjadwalan + pembatalan sengaja
+    // (issue #2340): tanpa ini penjadwalan yang menyela
+    // di antara cancelUniqueWork dan penolan penghitung
+    // di cancelMessageSend kehilangan increment-nya dan
+    // penanda masa depannya ditimpa 0.
+    private val sendStateLock = Any()
     private val outstandingSends = java.util.concurrent.atomic.AtomicInteger(0)
     private val lastSendAppendAt = java.util.concurrent.atomic.AtomicLong(0L)
     private val nextSendAtElapsed = java.util.concurrent.atomic.AtomicLong(0L)
@@ -57,7 +63,10 @@ object MessageScheduler {
         .setRequiredNetworkType(NetworkType.CONNECTED)
         .build()
 
-    fun scheduleMessageSend(context: Context): Boolean {
+    fun scheduleMessageSend(context: Context): Boolean =
+        synchronized(sendStateLock) { scheduleMessageSendLocked(context) }
+
+    private fun scheduleMessageSendLocked(context: Context): Boolean {
         return try {
             val now = android.os.SystemClock.elapsedRealtime()
             // Atomic check-and-increment to avoid race condition
@@ -135,7 +144,10 @@ object MessageScheduler {
         }
     }
 
-    fun scheduleMessageSendNext(context: Context, initialDelayMs: Long = 0L): Boolean {
+    fun scheduleMessageSendNext(context: Context, initialDelayMs: Long = 0L): Boolean =
+        synchronized(sendStateLock) { scheduleMessageSendNextLocked(context, initialDelayMs) }
+
+    private fun scheduleMessageSendNextLocked(context: Context, initialDelayMs: Long = 0L): Boolean {
         var reserved = false
         val nowHeal = android.os.SystemClock.elapsedRealtime()
         while (!reserved) {
@@ -226,6 +238,10 @@ object MessageScheduler {
     }
 
     fun cancelMessageSend(context: Context) {
+        synchronized(sendStateLock) { cancelMessageSendLocked(context) }
+    }
+
+    private fun cancelMessageSendLocked(context: Context) {
         try {
             lastDeliberateCancelElapsed.set(android.os.SystemClock.elapsedRealtime())
         } catch (_: Exception) {
