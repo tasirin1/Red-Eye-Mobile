@@ -192,14 +192,28 @@ jobs:
 
       # Android Lint (issue #1693): dulu CI tak punya langkah
       # lint sama sekali. Sengaja peringatan-saja dulu
-      # (continue-on-error + laporan diunggah) karena backlog
-      # temuan lama belum dipetakan — menggagalkan build
-      # karenanya akan memblokir rilis; pengetatan jadi
-      # gerbang (baseline) adalah tindak lanjut sesudah
-      # backlog dibaca dari laporan ini.
+      # (laporan diunggah) karena backlog temuan lama belum
+      # dipetakan — menggagalkan build karenanya akan
+      # memblokir rilis; pengetatan jadi gerbang (baseline)
+      # adalah tindak lanjut sesudah backlog dibaca dari
+      # laporan ini. Kode keluar ditangkap di dalam langkah
+      # (issue #2354): continue-on-error lama tetap
+      # memunculkan anotasi error merah di halaman run
+      # walau semua job hijau, membingungkan pemilik.
+      # Kompilasi tetap digerbang langkah unit test dan
+      # assemble, jadi menelan kode lint di sini tidak
+      # melemahkan gerbang mana pun.
       - name: Android Lint (peringatan saja)
-        continue-on-error: true
-        run: gradle lintDebug --stacktrace
+        run: |
+          set +e
+          gradle lintDebug --stacktrace 2>&1 | tee /tmp/lint.log
+          s=${PIPESTATUS[0]}
+          if [ "$s" -ne 0 ]; then
+            echo "Android Lint: ada temuan (kode $s) — peringatan saja, laporan di artifact lint-report." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Android Lint: bersih." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
 
       - name: Upload laporan Lint
         if: always()
