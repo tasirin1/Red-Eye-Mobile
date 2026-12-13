@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Anggaran percobaan media tak lagi terbakar oleh KEPT yang bukan percobaan unggah: pintu flush audio/video/foto dan cabang KEPT kini memeriksa pra-login, rate-limit global, dan kredensial kosong lalu berhenti tanpa menambah upaya — berkas tertahan sesudah `/logout` tak lagi terhapus sesudah ±20 siklus tanpa pernah diunggah (#2362).
+
 - Balasan sensitif via `sendFitted` tak lagi terantre ke chat terkonfigurasi saat kirim ke chat privat gagal: selama pengalih chat privat aktif, semua cabang antre (auth-blocked, pesan pendek, potongan, penyelamatan batal) dan helper `queueForRetry` menolak mengantre — kegagalan jadi DROPPED dan cap dedup anomali di-rollback seperti desainnya (#2361).
 
 - Starter loop pengumpul (data, kamera, patroli) kini cek-lalu-assign atomik di bawah satu kunci: dua pemanggil bersamaan tak lagi sama-sama menjalankan putaran pertama (laporan patroli/pemeriksaan terjadwal ganda) (#2360).

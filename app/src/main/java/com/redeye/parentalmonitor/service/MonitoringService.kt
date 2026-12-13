@@ -16122,6 +16122,23 @@ class MonitoringService : Service() {
         }
     }
 
+    // KEPT yang bukan percobaan unggah (issue #2362):
+    // pra-login, rate-limit global, atau kredensial
+    // kosong membuat fungsi kirim mengembalikan KEPT
+    // sebelum unggahan dicoba — flush yang tetap
+    // menghitungnya membakar anggaran percobaan sampai
+    // berkas dihapus tanpa pernah diunggah. Pintu flush
+    // dan cabang KEPT memeriksa ini dan berhenti tanpa
+    // menambah upaya.
+    private fun mediaTertahanBukanPercobaan(file: File? = null): Boolean {
+        if (awaitingOwnerLogin()) return true
+        if (NetworkUtils.rateLimitedRemainMs() > 0L) return true
+        val (botToken, chatIdMentah) = sendCreds()
+        if (botToken.isEmpty()) return true
+        val tujuan = if (file != null) bacaTujuanMedia(file) else ""
+        return ChatTujuanMedia.resolusi(tujuan, replyOverrideChatId, chatIdMentah).isEmpty()
+    }
+
     // Kerangka flush media bersama (issue #985): dulu
     // flushPendingVideos dan flushPendingAudio menyalin
     // kerangka yang sama baris demi baris. flushPendingPhotos
@@ -16137,6 +16154,7 @@ class MonitoringService : Service() {
         droppedSummary: (Int) -> String,
         prune: (List<File>?) -> Unit
     ) {
+        if (mediaTertahanBukanPercobaan()) return
         if (NetworkUtils.isAuthBlocked(preferencesManager)) return
         if (android.os.SystemClock.elapsedRealtime() < mediaBackoffUntil) return
         if (dataSaverDeferMedia()) return
@@ -16276,6 +16294,13 @@ class MonitoringService : Service() {
                         continue
                     }
                     if (result == MediaSendOutcome.KEPT) {
+                        // KEPT gerbang bukan percobaan
+                        // (issue #2362): keadaan berubah di
+                        // tengah flush (logout/rate-limit/
+                        // kredensial kosong) — berhenti
+                        // tanpa membakar anggaran berkas ini
+                        // maupun berikutnya.
+                        if (mediaTertahanBukanPercobaan(file)) break@drain
                         // Anggaran percobaan (issue #1748):
                         // berkas yang selalu KEPT akhirnya
                         // dibuang + dihitung terbuang, bukan
@@ -17239,6 +17264,7 @@ class MonitoringService : Service() {
     }
 
     private suspend fun flushPendingPhotos(max: Int = MAX_PHOTO_KEPT) {
+        if (mediaTertahanBukanPercobaan()) return
         if (NetworkUtils.isAuthBlocked(preferencesManager)) return
         if (android.os.SystemClock.elapsedRealtime() < mediaBackoffUntil) return
         if (dataSaverDeferMedia()) return
@@ -17360,6 +17386,9 @@ class MonitoringService : Service() {
                     // ulang penuh tiap flush selamanya.
                     var photoOutcome = photoResult ?: MediaSendOutcome.KEPT
                     if (photoOutcome == MediaSendOutcome.KEPT) {
+                        // KEPT gerbang bukan percobaan
+                        // (issue #2362), pola skeleton.
+                        if (photoResult != null && mediaTertahanBukanPercobaan(file)) break@drain
                         // Anggaran percobaan (issue #1748):
                         // berkas yang selalu KEPT akhirnya
                         // diperlakukan terbuang oleh jalur
