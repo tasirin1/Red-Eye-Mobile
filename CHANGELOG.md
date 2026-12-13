@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Deadlock urutan kunci \`PreferencesManager\` ditutup: \`resetEncryptedStorage\` kini mengambil \`upgradeLock\` sebelum monitor companion — urutan yang sama dengan jalur upgrade — sehingga reset dari Setup dan upgrade dari worker/layanan tak lagi bisa saling membekukan permanen (#2359).
+
 - Fallback tombol Segarkan (dan fallback menu/saklar) kini memegang pengalih chat privat ke chat asal menu: edit yang gagal tak lagi mengirim/mengantre laporan sensitif (lokasi, SMS/panggilan terakhir, jejak) ke chat terkonfigurasi (grup) (#2358).
 
 - Balasan \`/sms\`, \`/smsconfirm\`, \`/watchnumber\`, \`/home\`, \`/school\`, \`/watch\`, \`/restore\` (termasuk progres dokumen/PIN restore), \`/appwatch\`, \`/appalert\`, dan \`/curfew\` kini ikut pengalih chat privat: isi SMS, nomor pantau, koordinat geofence, kata pantau, dan progres restore tak lagi terkirim/terantre ke chat terkonfigurasi (grup) saat owner bertanya dari chat privat (#2357).

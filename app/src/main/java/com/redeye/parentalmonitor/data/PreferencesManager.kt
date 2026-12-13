@@ -762,6 +762,32 @@ class PreferencesManager(context: Context) {
         }
 
         fun resetEncryptedStorage(context: Context): StorageRecovery {
+            // Urutan kunci tunggal (issue #2359):
+            // upgradeLock SELALU sebelum monitor companion.
+            // Jalur upgrade memegang upgradeLock lalu
+            // mengambil monitor companion
+            // (clearStorageError/markStorageError/
+            // resetCachedMasterKey/openEncryptedPrefs);
+            // reset dulu sebaliknya (monitor companion ->
+            // reopenStorage -> upgradeLock) sehingga
+            // keduanya bisa deadlock permanen. Reset kini
+            // mengambil upgradeLock instans lebih dulu;
+            // reopenStorage di dalam mengambilnya lagi
+            // secara reentrant. Tanpa instans tak ada
+            // upgrade yang berjalan, jadi langsung jalan
+            // (pembuatan instans terserialkan monitor
+            // companion di dalam).
+            val existing = instance
+            return if (existing != null) {
+                synchronized(existing.upgradeLock) {
+                    resetEncryptedStorageLocked(context)
+                }
+            } else {
+                resetEncryptedStorageLocked(context)
+            }
+        }
+
+        private fun resetEncryptedStorageLocked(context: Context): StorageRecovery {
             var current: PreferencesManager? = null
             var reopened = false
             var preservedGeneration = 0L
