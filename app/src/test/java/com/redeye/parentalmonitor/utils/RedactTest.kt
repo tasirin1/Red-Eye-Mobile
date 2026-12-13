@@ -68,6 +68,18 @@ class RedactTest {
     }
 
     @Test
+    fun prosaPanjangSesudahKepalaDigitUtuh() {
+        // #2352: plafon kerja lintasan belah-spasi —
+        // prosa panjang sesudah "12345:" bukan token dan
+        // harus kembali utuh.
+        val prosa = "12345: " + "kata biasa berulang ".repeat(500)
+        assertEquals(prosa, Redact.token(prosa))
+        // Token terbelah sungguhan di awal tetap tertutup.
+        val tok = "123456789: " + "A".repeat(20) + " " + "B".repeat(20)
+        assertEquals("***", Redact.token(tok))
+    }
+
+    @Test
     fun tokenTerbelahSpasiAtauTabDitopeng() {
         // #2289: token terbelah SATU spasi/tab lolos kedua lintasan
         // #724 (LINE_SPLIT hanya baris-baru, TOKEN_FALLBACK

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Lintasan redaksi token terbelah spasi kini berplafon kerja: prosa/stack trace panjang sesudah pola `12345:` tak lagi membuat `Redact.token` kuadratik; perilaku penopengan sama, dikunci uji (#2352).
+
 - Login kini membangunkan loop pengumpul yang hidup melewati `/logout`: loop data dipotong tidurnya lewat generasi konfigurasi dan loop kamera/patroli direstart terurut — kamera/patroli/data tak lagi tertunda sampai ±30 menit sesudah owner login (#2351).
 
 - Rentetan gagal baca prefs `Liveness` tak lagi direset sebelum `allowedCheck`: jalur `READ_FAILED` kini bisa mencapai ambang pengingat/pembatalan rantai alih-alih berputar selamanya (#2350).

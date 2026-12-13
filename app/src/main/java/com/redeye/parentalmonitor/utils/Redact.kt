@@ -129,7 +129,15 @@ object Redact {
                 } else if (ketemuPemisah) {
                     ekorSegmen++
                 }
-                rapat.append(segmen)
+                // Plafon kerja (issue #2352): token sejati
+                // rapatnya <= ~55 aksara (kepala 15 +
+                // pemisah + ekor 35+) plus kelebihan satu
+                // segmen; memeriksa ribuan segmen prosa
+                // sesudah "12345:" membuat lintasan ini
+                // kuadratik pada stack trace panjang.
+                // Segmen raksasa dipotong untuk pemeriksaan
+                // rapatnya saja — ujung tetap utuh.
+                rapat.append(if (segmen.length > 200) segmen.substring(0, 200) else segmen)
                 ujung = awal + segmen.length
                 val cocokToken = if (ekorSegmen >= 4) rapatAdalahToken(rapat.toString())
                     else TOKEN_FALLBACK.containsMatchIn(rapat.toString())
@@ -137,6 +145,7 @@ object Redact {
                     ketemu = true
                     break
                 }
+                if (rapat.length > 200) break
             }
             if (!ketemu) utuh else {
                 // Telan segmen lanjutan yang mirip-token; berhenti
