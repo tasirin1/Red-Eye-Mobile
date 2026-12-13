@@ -1,6 +1,8 @@
 package com.redeye.parentalmonitor.utils
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 // Issue #1673: keputusan eviksi + akuntansi anggaran
@@ -9,6 +11,17 @@ import org.junit.Test
 // loop lama ke Python (20.000 kasus retry acak dan
 // 5.000 kasus eviksi, semuanya identik).
 class QueueDecisionsTest {
+
+    @Test
+    fun elemenAntreanMedanWajibHilangDitolak() {
+        // Issue #2379.
+        assertTrue(QueueDecisions.elemenAntreanSehat("id-1", "halo"))
+        assertTrue(QueueDecisions.elemenAntreanSehat("id-1", ""))
+        assertFalse(QueueDecisions.elemenAntreanSehat(null, "halo"))
+        assertFalse(QueueDecisions.elemenAntreanSehat("", "halo"))
+        assertFalse(QueueDecisions.elemenAntreanSehat("id-1", null))
+        assertFalse(QueueDecisions.elemenAntreanSehat(null, null))
+    }
 
     @Test
     fun eviksiMemilihNonPrioritasPertama() {

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Elemen antrean JSON sah sintaks tetapi `id`/`message` hilang/null (atau elemen null) kini ditolak sebagai rusak di salvage dan parse utama, dicatat corrupt dan diperbaiki di tempat — antrean tak lagi macet permanen oleh NPE; dikunci uji `QueueDecisionsTest` (#2379).
+
 - Sisa `catch (Exception)` di jalur suspend (kesehatan izin/SIM, fakta harian, pagar jam malam, pemberitahuan kamera/unggah, flush audio/video) kini meneruskan `CancellationException` sesuai doktrin pembatalan (#2378).
 
 - Fix kecepatan/akurasi NaN kini ditolak eksplisit gerbang kendaraan (perbandingan NaN selalu false dulu meloloskannya) dan jarak NaN tak lagi dinilai di luar area pagar; dikunci uji `GeofenceLogicTest` (#2377).

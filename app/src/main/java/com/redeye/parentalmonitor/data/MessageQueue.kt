@@ -1089,6 +1089,11 @@ class MessageQueue private constructor(context: Context) {
     // (pesan terselamatkan, jumlah elemen rusak), atau
     // null bila teksnya bukan larik JSON sama sekali
     // (jumlah hilang tak bisa dinilai dari blob itu).
+    // Elemen sehat sesudah parse Gson (issue #2379):
+    // id/message bisa null walau tipenya non-null.
+    private fun elemenSehat(item: QueuedMessage?): Boolean =
+        item != null && com.redeye.parentalmonitor.utils.QueueDecisions.elemenAntreanSehat(item.id, item.message)
+
     private fun salvagePerElemen(teks: String?): Pair<MutableList<QueuedMessage>, Int>? {
         if (teks.isNullOrBlank()) return null
         val akar = try {
@@ -1102,7 +1107,7 @@ class MessageQueue private constructor(context: Context) {
         for (el in akar.asJsonArray) {
             try {
                 val item = gson.fromJson(el, QueuedMessage::class.java)
-                if (item != null) selamat.add(item) else rusak++
+                if (elemenSehat(item)) selamat.add(item) else rusak++
             } catch (_: Exception) {
                 rusak++
             }
@@ -1183,12 +1188,17 @@ class MessageQueue private constructor(context: Context) {
             }
         }
         var parsedOk = false
+        var elemenRusakUtama = 0
         val loaded: MutableList<QueuedMessage> = try {
             if (json == null) mutableListOf()
             else {
                 val parsed = gson.fromJson(json, arrayType)?.toMutableList() ?: mutableListOf()
+                // Elemen null / medan wajib hilang ditolak
+                // (issue #2379), bukan diterima sehat.
+                val sehat = parsed.filter { elemenSehat(it) }.toMutableList()
+                elemenRusakUtama = parsed.size - sehat.size
                 parsedOk = true
-                parsed
+                sehat
             }
         } catch (e: Exception) {
             // Penyelamatan per elemen + hitungan hilang
@@ -1214,7 +1224,7 @@ class MessageQueue private constructor(context: Context) {
                     // sama, jadi salinan sehat elemen itu
                     // sering masih ada di sana.
                     val dariCadangan: List<QueuedMessage> = try {
-                        gson.fromJson(bakJson, arrayType)?.toList()
+                        gson.fromJson(bakJson, arrayType)?.filter { elemenSehat(it) }
                     } catch (_: Exception) {
                         null
                     } ?: salvagePerElemen(bakJson)?.first ?: emptyList()
@@ -1238,7 +1248,7 @@ class MessageQueue private constructor(context: Context) {
             } else {
                 val utuh: MutableList<QueuedMessage>? = try {
                     if (bakJson == null) null
-                    else gson.fromJson(bakJson, arrayType)?.toMutableList()
+                    else gson.fromJson(bakJson, arrayType)?.filter { elemenSehat(it) }?.toMutableList()
                 } catch (_: Exception) {
                     null
                 }
@@ -1319,7 +1329,13 @@ class MessageQueue private constructor(context: Context) {
             } catch (_: Exception) {
             }
         }
-        if (parsedOk) corruptSidikTerakhir = null
+        if (parsedOk && elemenRusakUtama > 0) {
+            // Catat + perbaiki di tempat (issue #2379):
+            // tanpa tulis ulang, bacaan berikut menabrak
+            // elemen rusak yang sama.
+            catatCorruptSekali(sidikPasangan(json, null), elemenRusakUtama.toLong())
+            try { persistLocked(loaded, force = true, syncOnMain = true, replaceBackup = true) } catch (_: Exception) { }
+        } else if (parsedOk) corruptSidikTerakhir = null
         val cutoff = System.currentTimeMillis() - 7 * 24 * 60 * 60_000L
         val fresh = filterFresh(loaded, cutoff).toMutableList()
         if (fresh.size != loaded.size) {
