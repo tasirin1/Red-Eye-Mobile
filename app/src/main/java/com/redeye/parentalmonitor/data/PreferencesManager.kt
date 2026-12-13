@@ -259,11 +259,20 @@ class PreferencesManager(context: Context) {
                 // diulang.
                 val removedNow: Set<String> = try { (mem as? MemoryPrefs)?.removedKeysSnapshot() ?: emptySet() } catch (_: Exception) { emptySet() }
                 if (removedNow.isNotEmpty()) {
-                    try {
+                    // Hasil commit dinilai (issue #2338):
+                    // penghapusan rahasia era volatile yang
+                    // gagal commit tak boleh dinyatakan
+                    // upgrade sukses — rahasia itu bangkit
+                    // dari cakram sesudah proses mati.
+                    // FAILED membuat pemanggil mencoba lagi;
+                    // daftar penghapusan masih tercatat di
+                    // MemoryPrefs untuk percobaan berikut.
+                    val terhapus = try {
                         val editor = fresh.edit()
                         for (key in removedNow) editor.remove(key)
                         editor.commit()
-                    } catch (_: Exception) { }
+                    } catch (_: Exception) { false }
+                    if (!terhapus) return UpgradeResult.FAILED
                 }
             }
             if (!adopt) {
