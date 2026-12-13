@@ -700,6 +700,7 @@ class PreferencesManager(context: Context) {
         private fun clearStaleCredentialError(target: PreferencesManager) {
             try {
                 val now = System.currentTimeMillis()
+                val errCode = target.credentialError
                 val errAt = target.credentialErrorAt
                 if (errAt == 0L) return
                 // Pola jam ganda yang sama dengan sweepAuthBlock
@@ -712,7 +713,11 @@ class PreferencesManager(context: Context) {
                     errAt, elapsed, now, android.os.SystemClock.elapsedRealtime()
                 )
                 if (age >= 30 * 60_000L || (elapsed <= 0L && now < errAt)) {
-                    target.setCredentialError("", 0L)
+                    // Penjaga kecocokan (issue #2336): penanda
+                    // yang dinilai basi di atas tak boleh
+                    // menghapus penanda BARU yang dipasang
+                    // jalur lain di sela baca dan hapus.
+                    target.clearCredentialErrorIfMatches(errCode, errAt, elapsed)
                 }
             } catch (_: Exception) {
             }

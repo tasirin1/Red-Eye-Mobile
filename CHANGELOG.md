@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pembersihan penanda error kredensial basi kini berpenjaga kecocokan (`clearCredentialErrorIfMatches`): penanda baru yang dipasang jalur lain di sela baca dan hapus tak lagi ikut terhapus (#2336).
+
 - `onDestroy` kini juga menyalurkan kabar gugur kategori antrean (`flushQueueDropNotice`), bukan hanya kategori pesan (#2335).
 
 - Potret kontak kini ber-cache negatif 10 menit dan query penuhnya berjalan di luar kunci: izin kontak yang dicabut tak lagi membuat setiap penilaian mengulang query penuh yang gagal, dan buku kontak besar tak menahan kunci invalidasi selama query (#2334).
