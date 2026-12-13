@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cermin memori aplikasi dikenal dan log audit yang gagal dimuat tak lagi dicache sebagai kosong: penulisan berikut membatalkan diri dan muatan dicoba lagi, bukan menimpa isi persisten sah (#2383).
+
 - `reportDrops`/`sendDropNotice` menilai ulang kesamaan kredensial tepat sebelum kirim: contoh isi pesan tertolak tak lagi terkirim ke token/chat snapshot lama sesudah rotasi, hitungan drop dipulihkan untuk run berikut (#2382).
 
 - Akuntansi `outstandingSends` kini ber-epoch reservasi yang dibawa `inputData` pekerjaan: pelepasan run lama sesudah cancel + jadwal baru tak lagi mencuri slot jadwal baru; dikunci uji `MessageSchedulerTest` (#2381).

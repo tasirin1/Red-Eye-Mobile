@@ -1612,7 +1612,12 @@ class PreferencesManager(context: Context) {
                 val safeSource = source.replace('\t', ' ').replace('\n', ' ').take(40)
                 val line = System.currentTimeMillis().toString() + "\t" + safeEvent + "\t" + safeSource
                 val lines = auditMirror ?: run {
-                    val current = try { sharedPreferences.getString(KEY_AUDIT_LOG, "") ?: "" } catch (_: Exception) { "" }
+                    // Gagal muat bukan kosong (issue #2383):
+                    // cermin kosong yang dicache membuat append
+                    // berikut menimpa riwayat audit persisten.
+                    // Batalkan append ini; muatan dicoba lagi
+                    // pada append berikutnya.
+                    val current = try { sharedPreferences.getString(KEY_AUDIT_LOG, "") ?: "" } catch (_: Exception) { return@synchronized }
                     // Pecah manual setara split('\n') (aturan gerbang:
                     // tanpa .split di baris baru).
                     val loaded = mutableListOf<String>()
@@ -3154,9 +3159,14 @@ class PreferencesManager(context: Context) {
     }
 
     // Hanya dipanggil sambil memegang a11yKnownAppsLock.
-    private fun knownAppsLocked(): HashSet<String> {
+    // Null = gagal muat (issue #2383): dulu pengecualian
+    // getStringSet menjadi himpunan kosong yang DICACHE,
+    // lalu penulisan berikut menimpa isi persisten sah.
+    // Pemanggil membatalkan tulisannya; muatan dicoba
+    // lagi pada panggilan berikut.
+    private fun knownAppsLocked(): HashSet<String>? {
         knownAppsMirror?.let { return it }
-        val loaded = try { sharedPreferences.getStringSet(KEY_A11Y_KNOWN_APPS, emptySet())?.toHashSet() ?: HashSet() } catch (_: Exception) { HashSet() }
+        val loaded = try { sharedPreferences.getStringSet(KEY_A11Y_KNOWN_APPS, emptySet())?.toHashSet() ?: HashSet() } catch (_: Exception) { return null }
         knownAppsMirror = loaded
         return loaded
     }
@@ -3177,7 +3187,7 @@ class PreferencesManager(context: Context) {
         if (packageName.isEmpty()) return
         try {
             synchronized(a11yKnownAppsLock) {
-                val current = knownAppsLocked()
+                val current = knownAppsLocked() ?: return
                 if (current.remove(packageName)) {
                     // commit(), bukan apply() (issue #1356):
                     // himpunan dikenal menentukan alert aplikasi
@@ -3195,7 +3205,7 @@ class PreferencesManager(context: Context) {
         if (packageName.isEmpty()) return false
         return try {
             synchronized(a11yKnownAppsLock) {
-                val current = knownAppsLocked()
+                val current = knownAppsLocked() ?: return false
                 if (packageName in current) return false
                 current.add(packageName)
                 pangkasKnownAppsLocked(current)
@@ -3223,7 +3233,7 @@ class PreferencesManager(context: Context) {
         if (installed.isEmpty()) return false
         return try {
             synchronized(a11yKnownAppsLock) {
-                val current = knownAppsLocked()
+                val current = knownAppsLocked() ?: return false
                 val terpasang = installed.toHashSet()
                 if (current.removeAll { it !in terpasang }) {
                     sharedPreferences.edit().putStringSet(KEY_A11Y_KNOWN_APPS, HashSet(current)).commit()
@@ -3238,7 +3248,7 @@ class PreferencesManager(context: Context) {
     fun seedA11yKnownApps(packages: Collection<String>) {
         try {
             synchronized(a11yKnownAppsLock) {
-                val current = knownAppsLocked()
+                val current = knownAppsLocked() ?: return
                 current.addAll(packages)
                 pangkasKnownAppsLocked(current)
                 sharedPreferences.edit()
