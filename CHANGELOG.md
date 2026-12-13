@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Dua penulis penanda error kredensial kini mengembalikan hasil `commit()` sebenarnya, bukan `true` tanpa syarat: pemanggil tak lagi mengira penanda terpasang/terhapus persisten saat tulis gagal (#2337).
+
 - Pembersihan penanda error kredensial basi kini berpenjaga kecocokan (`clearCredentialErrorIfMatches`): penanda baru yang dipasang jalur lain di sela baca dan hapus tak lagi ikut terhapus (#2336).
 
 - `onDestroy` kini juga menyalurkan kabar gugur kategori antrean (`flushQueueDropNotice`), bukan hanya kategori pesan (#2335).

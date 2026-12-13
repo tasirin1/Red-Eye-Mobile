@@ -1611,8 +1611,9 @@ class PreferencesManager(context: Context) {
         return try {
             synchronized(credentialLock) {
                 if (credentialError != code || credentialErrorAt != at || credentialErrorElapsed != elapsed) return@synchronized false
+                // Hasil commit dinilai (issue #2337,
+                // doktrin #2180).
                 sharedPreferences.edit().putString(KEY_CRED_ERROR, "").putLong(KEY_CRED_ERROR_AT, 0L).putLong(KEY_CRED_ERROR_ELAPSED, 0L).commit()
-                true
             }
         } catch (_: Exception) {
             false
@@ -1625,8 +1626,8 @@ class PreferencesManager(context: Context) {
             if (credentialError == code && credentialErrorAt == at) return@synchronized true
             try {
                 val elapsed = if (at > 0L) android.os.SystemClock.elapsedRealtime() else 0L
+                // Hasil commit dinilai (issue #2337).
                 sharedPreferences.edit().putString(KEY_CRED_ERROR, code).putLong(KEY_CRED_ERROR_AT, at).putLong(KEY_CRED_ERROR_ELAPSED, elapsed).commit()
-                true
             } catch (_: Exception) {
                 false
             }
