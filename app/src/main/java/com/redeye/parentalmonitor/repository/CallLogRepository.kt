@@ -220,7 +220,7 @@ class CallLogRepository(private val context: Context) {
         return try {
             if (cursor.moveToFirst()) cursor.getLong(cursor.getColumnIndexOrThrow(CallLog.Calls._ID)) else 0L
         } catch (e: Exception) {
-            android.util.Log.e("CallLogRepository", "Error reading newest call id", e)
+            android.util.Log.e("CallLogRepository", "Error reading newest call id: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             -1L
         } finally {
             try { cursor.close() } catch (_: Exception) { }
@@ -284,7 +284,7 @@ class CallLogRepository(private val context: Context) {
                     val advanced = try {
                         cursor.moveToNext()
                     } catch (e: Exception) {
-                        android.util.Log.e("CallLogRepository", "Cursor iteration failed mid-scan", e)
+                        android.util.Log.e("CallLogRepository", "Cursor iteration failed mid-scan: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                         iterationError = e
                         break
                     }
@@ -315,15 +315,15 @@ class CallLogRepository(private val context: Context) {
                             )
                         )
                     } catch (e: Exception) {
-                        android.util.Log.e("CallLogRepository", "Error reading call", e)
+                        android.util.Log.e("CallLogRepository", "Error reading call: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                     }
                 }
             }
         } catch (e: SecurityException) {
-            android.util.Log.e("CallLogRepository", "Call log permission denied", e)
+            android.util.Log.e("CallLogRepository", "Call log permission denied: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             throw e
         } catch (e: Exception) {
-            android.util.Log.e("CallLogRepository", "Error querying calls", e)
+            android.util.Log.e("CallLogRepository", "Error querying calls: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             if (strict) throw e
         }
         iterationError?.let { throw it }

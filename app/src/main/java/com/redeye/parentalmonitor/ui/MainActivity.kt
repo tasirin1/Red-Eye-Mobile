@@ -81,17 +81,17 @@ class MainActivity : AppCompatActivity() {
                         android.util.Log.e("MainActivity", "refreshInstance failed during startup: storage upgrade did not complete")
                     }
                 } catch (e: Exception) {
-                    android.util.Log.e("MainActivity", "refreshInstance failed during startup", e)
+                    android.util.Log.e("MainActivity", "refreshInstance failed during startup: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                 }
                 try {
                     preferencesManager = PreferencesManager.getInstance(appCtx)
                 } catch (e: Exception) {
-                    android.util.Log.e("MainActivity", "PreferencesManager init failed during startup", e)
+                    android.util.Log.e("MainActivity", "PreferencesManager init failed during startup: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                 }
                 try {
                     startMonitoringInBackground()
                 } catch (e: Exception) {
-                    android.util.Log.e("MainActivity", "Monitoring start failed during startup", e)
+                    android.util.Log.e("MainActivity", "Monitoring start failed during startup: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                 }
             }
         } catch (_: Exception) {
@@ -303,7 +303,7 @@ class MainActivity : AppCompatActivity() {
                 startMonitoringService()
                 if (BuildConfig.DEBUG) android.util.Log.i("MainActivity", "✓ Monitoring started in background!")
             } catch (e: Exception) {
-                android.util.Log.e("MainActivity", "✗ Failed to start monitoring: ${e.message}", e)
+                android.util.Log.e("MainActivity", "✗ Failed to start monitoring: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                 try {
                     MessageScheduler.scheduleBootRestart(this)
                 } catch (_: Exception) {
@@ -313,7 +313,7 @@ class MainActivity : AppCompatActivity() {
             if (BuildConfig.DEBUG) android.util.Log.i("MainActivity", "Monitoring already running")
         }
         } catch (e: Exception) {
-            android.util.Log.e("MainActivity", "startMonitoringInBackground failed", e)
+            android.util.Log.e("MainActivity", "startMonitoringInBackground failed: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
         }
     }
 

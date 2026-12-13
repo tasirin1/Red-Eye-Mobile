@@ -151,7 +151,7 @@ class SmsRepository(private val context: Context) {
         return try {
             if (cursor.moveToFirst()) cursor.getLong(cursor.getColumnIndexOrThrow(Telephony.Sms._ID)) else 0L
         } catch (e: Exception) {
-            android.util.Log.e("SmsRepository", "Error reading newest SMS id", e)
+            android.util.Log.e("SmsRepository", "Error reading newest SMS id: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             -1L
         } finally {
             try { cursor.close() } catch (_: Exception) { }
@@ -191,7 +191,7 @@ class SmsRepository(private val context: Context) {
         } catch (e: SecurityException) {
             throw e
         } catch (e: Exception) {
-            android.util.Log.w("SmsRepository", "SMS body hydration failed", e)
+            android.util.Log.w("SmsRepository", "SMS body hydration failed: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
         }
         return NumberHistoryResult(result.items.map { item ->
             val body = bodies[item.id]
@@ -268,7 +268,7 @@ class SmsRepository(private val context: Context) {
                     val advanced = try {
                         cursor.moveToNext()
                     } catch (e: Exception) {
-                        android.util.Log.e("SmsRepository", "Cursor iteration failed mid-scan", e)
+                        android.util.Log.e("SmsRepository", "Cursor iteration failed mid-scan: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                         iterationError = e
                         break
                     }
@@ -277,15 +277,15 @@ class SmsRepository(private val context: Context) {
                     try {
                         result.add(readSms(cursor, idIndex, addressIndex, bodyIndex, dateIndex, typeIndex))
                     } catch (e: Exception) {
-                        android.util.Log.e("SmsRepository", "Skipping corrupted SMS row", e)
+                        android.util.Log.e("SmsRepository", "Skipping corrupted SMS row: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
                     }
                 }
             }
         } catch (e: SecurityException) {
-            android.util.Log.e("SmsRepository", "SMS permission denied", e)
+            android.util.Log.e("SmsRepository", "SMS permission denied: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             throw e
         } catch (e: Exception) {
-            android.util.Log.e("SmsRepository", "Error querying SMS", e)
+            android.util.Log.e("SmsRepository", "Error querying SMS: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             if (strict) throw e
         }
         iterationError?.let { throw it }

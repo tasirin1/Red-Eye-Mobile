@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Delapan belas situs `Log.e/w` ber-throwable mentah di repository SMS/panggilan, `MainActivity`, dan `ContentQuery` kini meredaksi pesan + jejak lewat `Redact.token` (pola #2310) (#2348).
+
 - Penahan negatif peta SIM kini mencakup daftar langganan null/melempar dan cache basi yang rebuild-nya gagal: laporan panggilan banyak baris tak lagi mengulang IPC `SubscriptionManager` yang sama per baris saat telephony belum siap (#2347).
 
 - Kode bergrup residu privasi kini tertutup: grup pertama lebih panjang dari 8 aksara, pemisah `/` dan `,`, serta kode sampai 16 grup — dulu lolos gerbang tanpa kata kunci atau bocor grup ekornya; dikunci uji baru, kontrol jinak (`HEMAT-50`, `AB-12`) tetap utuh (#2346).

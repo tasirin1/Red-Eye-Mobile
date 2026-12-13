@@ -40,10 +40,10 @@ object ContentQuery {
                 }
             }
         } catch (e: SecurityException) {
-            android.util.Log.w("ContentQuery", "permission denied", e)
+            android.util.Log.w("ContentQuery", "permission denied: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             throw e
         } catch (e: Exception) {
-            android.util.Log.w("ContentQuery", "query failed: ${e.message}", e)
+            android.util.Log.w("ContentQuery", "query failed: ${com.redeye.parentalmonitor.utils.Redact.token(e.message)}\n${com.redeye.parentalmonitor.utils.Redact.token(android.util.Log.getStackTraceString(e))}")
             if (strict) throw e
             null
         }
