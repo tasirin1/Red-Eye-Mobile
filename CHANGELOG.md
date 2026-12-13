@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cermin log audit era volatile kini dibuang saat upgrade penyimpanan (simetri jalur reopen): append pertama sesudah upgrade tak lagi menimpa log audit gabungan dengan isi cermin volatile saja (#2339).
+
 - Adopsi upgrade kini menilai hasil commit penghapusan kunci era volatile: commit gagal dinyatakan FAILED (dicoba lagi) alih-alih SUCCESS, sehingga rahasia yang sengaja dihapus tak bangkit dari cakram sesudah proses mati (#2338).
 
 - Dua penulis penanda error kredensial kini mengembalikan hasil `commit()` sebenarnya, bukan `true` tanpa syarat: pemanggil tak lagi mengira penanda terpasang/terhapus persisten saat tulis gagal (#2337).

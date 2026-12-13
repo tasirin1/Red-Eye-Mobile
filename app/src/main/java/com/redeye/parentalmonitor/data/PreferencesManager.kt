@@ -247,6 +247,12 @@ class PreferencesManager(context: Context) {
             // membangkitkan himpunan lama menimpa gabungan
             // yang baru saja ditulis ke store persisten.
             synchronized(a11yKnownAppsLock) { knownAppsMirror = null }
+            // Cermin audit era volatile juga dibuang
+            // (issue #2339, simetri reopenStorageLocked
+            // #1934): append pertama sesudah upgrade
+            // menimpa log gabungan dengan isi cermin
+            // volatile saja bila cermin ini bertahan.
+            synchronized(auditLock) { auditMirror = null }
             if (adopt) {
                 // Jalur adopsi (issue #2253): store persisten
                 // dipakai apa adanya tanpa gabung, jadi
