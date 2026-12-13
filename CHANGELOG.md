@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Rentetan gagal baca prefs `Liveness` tak lagi direset sebelum `allowedCheck`: jalur `READ_FAILED` kini bisa mencapai ambang pengingat/pembatalan rantai alih-alih berputar selamanya (#2350).
+
 - Migrasi format warisan jeda foto kini dijepit ke maksimum 8 jam: nilai prefs rusak di bawah ambang wall tak lagi menghasilkan jeda puluhan tahun; dikunci uji `PhotoPauseTest` (#2349).
 
 - Delapan belas situs `Log.e/w` ber-throwable mentah di repository SMS/panggilan, `MainActivity`, dan `ContentQuery` kini meredaksi pesan + jejak lewat `Redact.token` (pola #2310) (#2348).

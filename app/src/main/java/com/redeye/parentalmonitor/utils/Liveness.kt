@@ -347,10 +347,11 @@ object Liveness {
             onPrefsReadFailed(context)
             return
         }
-        // Baca prefs berhasil: rentetan gagal direset —
-        // kegagalan lama tak boleh menumpuk sampai ambang
-        // sesudah baca pulih (Audit 2258).
-        prefsFailStreak.set(0)
+        // Rentetan gagal hanya direset sesudah baca prefs
+        // sungguhan berhasil (issue #2350): reset sebelum
+        // allowedCheck membuat jalur READ_FAILED tak
+        // pernah mencapai ambang — streak selalu mulai
+        // dari 0 lalu naik ke 1 tiap wake.
         when (allowedCheck(manager)) {
             AllowedCheck.DENIED -> {
                 // Jeda bukan mati (issue #1276): penolakan yang
@@ -372,6 +373,7 @@ object Liveness {
                 return
             }
             AllowedCheck.ALLOWED -> {
+                prefsFailStreak.set(0)
             }
         }
         if (MonitoringService.isRunning) {
