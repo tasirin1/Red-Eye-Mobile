@@ -282,6 +282,15 @@ private object TelegramPins {
         .build()
 }
 
+// Guard URL sebagai interceptor JARINGAN (issue #2380):
+// interceptor aplikasi hanya berjalan sekali untuk
+// request awal — FollowUpInterceptor mengikuti redirect
+// Location ke host lain tanpa melewati guard dan tanpa
+// pin (pin hanya api.telegram.org), sehingga respons
+// host tujuan dinilai seperti Telegram. Interceptor
+// jaringan berjalan untuk SETIAP request jaringan
+// termasuk hasil redirect; ketiga klien juga mematikan
+// followRedirects agar 3xx dinilai gagal, bukan diikuti.
 private object TelegramUrlGuard : Interceptor {
     override fun intercept(chain: Interceptor.Chain): okhttp3.Response {
         val url = chain.request().url
@@ -305,7 +314,9 @@ object TelegramClient {
             maxRequestsPerHost = 4
         })
         .connectionPool(SharedNet.pool)
-        .addInterceptor(TelegramUrlGuard)
+        .addNetworkInterceptor(TelegramUrlGuard)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(45, TimeUnit.SECONDS)
         .writeTimeout(30, TimeUnit.SECONDS)
@@ -342,7 +353,9 @@ object TelegramMediaClient {
             maxRequestsPerHost = 2
         })
         .connectionPool(SharedNet.pool)
-        .addInterceptor(TelegramUrlGuard)
+        .addNetworkInterceptor(TelegramUrlGuard)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         // 300 dtk, BUKAN 45 dtk klien teks (issue #1232): sesudah
         // unggahan video besar selesai, pemrosesan sisi server bisa
@@ -377,7 +390,9 @@ object TelegramPollClient {
             maxRequestsPerHost = 2
         })
         .connectionPool(SharedNet.pool)
-        .addInterceptor(TelegramUrlGuard)
+        .addNetworkInterceptor(TelegramUrlGuard)
+        .followRedirects(false)
+        .followSslRedirects(false)
         .connectTimeout(15, TimeUnit.SECONDS)
         // readTimeout wajib melebihi tahan long-poll server
         // terpanjang (50 dtk, PollTiming): 45 dtk lama memutus

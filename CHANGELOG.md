@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `TelegramUrlGuard` kini interceptor jaringan (berjalan juga untuk request hasil redirect) dan ketiga klien Telegram mematikan `followRedirects`: respons 3xx ke host lain tak lagi diikuti dan dinilai seperti Telegram (#2380).
+
 - Elemen antrean JSON sah sintaks tetapi `id`/`message` hilang/null (atau elemen null) kini ditolak sebagai rusak di salvage dan parse utama, dicatat corrupt dan diperbaiki di tempat — antrean tak lagi macet permanen oleh NPE; dikunci uji `QueueDecisionsTest` (#2379).
 
 - Sisa `catch (Exception)` di jalur suspend (kesehatan izin/SIM, fakta harian, pagar jam malam, pemberitahuan kamera/unggah, flush audio/video) kini meneruskan `CancellationException` sesuai doktrin pembatalan (#2378).
