@@ -418,6 +418,10 @@ class NotificationForwarderService : NotificationListenerService() {
     }
 
     private fun recordOverflow(pkg: String, title: String, text: String) {
+        // Pra-login jangan catat isi ke riwayat (issue
+        // #2325): /lastnotify sesudah login berikut tak
+        // boleh menampilkan notifikasi era pra-login.
+        if (awaitingOwnerLogin()) return
         try {
             noteDroppedNotification()
         } catch (_: Exception) {
@@ -761,7 +765,9 @@ class NotificationForwarderService : NotificationListenerService() {
             pkg
         }
         if (!cfgForward || !cfgConfigured) {
-            record(appLabel, title, text)
+            // Gerbang pra-login sama seperti emitPost
+            // (issue #2325).
+            if (!awaitingOwnerLogin()) record(appLabel, title, text)
             return
         }
         val now = android.os.SystemClock.elapsedRealtime()
@@ -2254,14 +2260,14 @@ class NotificationForwarderService : NotificationListenerService() {
                 return kembaliAntre(queued)
             }
             if (prefs.accessPin.isNotEmpty() && prefs.ownerUserId == 0L) {
-                // Antrekan seperti cabang jeda/kredensial kosong: sebelumnya
-                // batch terbuang diam-diam (hanya tersisa di /lastnotify).
-                // SendMessageWorker sendiri menahan pengiriman selama
-                // owner belum login, jadi tak ada yang keluar pra-login
-                // (issue #675).
-                val queued = queue().addMessage(message, priority)
-                MessageScheduler.scheduleMessageSend(this)
-                return kembaliAntre(queued)
+                // Drop di titik kumpul pra-login (issue
+                // #2325, pola audit 2270): batch yang
+                // ter-flush sesudah /logout dulu diantre
+                // (#675) lalu terkirim ke siapa pun yang
+                // login berikut. Catat gugur agar tak
+                // hilang tanpa jejak.
+                try { noteDroppedNotification(msgCount) } catch (_: Exception) { }
+                return false
             }
             if (prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring || !prefs.isMonitoringEnabled) {
                 // Gugur di cabang ini tetap tercatat (issue

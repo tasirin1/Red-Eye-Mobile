@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Notifikasi era pra-login tak lagi bocor ke sesi login berikutnya: batch yang ter-flush sesudah `/logout` kini dibuang + dicatat gugur (dulu diantre dan terkirim ke siapa pun yang login berikut), dan pencatatan riwayat `/lastnotify` di jalur luapan/penerusan-mati kini bergerbang pra-login seperti `emitPost` (#2325).
+
 - Reset penyimpanan terenkripsi kini menilai hasil `deleteSharedPreferences` sebelum menghapus master key: kegagalan hapus (false tanpa pengecualian) dulu tetap dilanjutkan ke penghapusan kunci, meninggalkan berkas prefs yang selamat tapi tak bisa didekripsi selamanya — kini reset dinyatakan FAILED dan kunci dipertahankan; berkas yang memang tak ada tetap sah (#2324).
 
 - Sisa potongan pesan panjang yang diantre ulang karena 429/auth/tenggat/pembatalan/ganti kredensial tak lagi membakar anggaran retry: dulu semua remainder lahir `retryCount+1`, sehingga laporan panjang yang berulang kena rate-limit akhirnya dibuang sebagai gagal permanen padahal tak pernah gagal kirim — hanya kegagalan transien yang kini menaikkan hitungan (#2323).
