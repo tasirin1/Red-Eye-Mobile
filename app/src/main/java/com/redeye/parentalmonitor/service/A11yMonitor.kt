@@ -237,7 +237,15 @@ object A11yMonitor {
         // dan selama prefs null sejumlah fungsi berpola
         // prefs ?: return diam-diam no-op.
         try { PreferencesManager.getInstance(app).also { prefs = it } } catch (_: Exception) { }
-        if (context is AccessibilityService) a11yService = context
+        if (context is AccessibilityService) {
+            a11yService = context
+            // Bind baru mulai dari serviceInfo XML (event
+            // konten NYALA) (issue #2386): cache singleton
+            // seumur proses tak boleh menyatakan mati dari
+            // ikatan sebelumnya, atau refreshEventTypes
+            // kembali tanpa mematikan aliran event konten.
+            contentEventsOn = null
+        }
         // Pemulihan sesi-terbuka tak boleh ikut nasib
         // DiscardPolicy (issue #1323, pola #949 di flush):
         // antrean penuh tepat saat layanan bind ulang sesudah
@@ -378,7 +386,12 @@ object A11yMonitor {
     }
 
     fun unbind(service: AccessibilityService? = null) {
-        if (service == null || a11yService === service) a11yService = null
+        if (service == null || a11yService === service) {
+            a11yService = null
+            // Ikatan berikut mulai dari XML lagi (issue
+            // #2386): jangan wariskan cache event konten.
+            contentEventsOn = null
+        }
     }
 
     fun onMonitoringResumed(context: Context) {

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cache `contentEventsOn` A11yMonitor direset pada bind/unbind layanan aksesibilitas: ikatan baru yang mulai dari serviceInfo XML (event konten nyala) tak lagi diwarisi cache mati ikatan sebelumnya (#2386).
+
 - Adopsi migrasi chat kini membersihkan penanda error kredensial dalam commit yang sama (pola `adoptOwnerChatSync`): mati proses antar commit tak lagi menyisakan blokir auth pada chat migrasi sehat (#2385).
 
 - `removedKeysSnapshot` kini mengiterasi himpunan tersinkron sambil memegang monitornya: CME bersamaan tak lagi ditelan menjadi "tak ada penghapusan" yang membangkitkan rahasia terhapus saat upgrade (#2384).
