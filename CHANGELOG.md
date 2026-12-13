@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Kolom token bot, chat ID, dan PIN akses di Setup kini `android:saveEnabled="false"`: ketikan rahasia tak lagi masuk Bundle saved-state (yang bisa bertahan di snapshot proses dan dipulihkan sesudah rotasi/kematian proses) (#2327).
+
 - Tugas aksesibilitas saat antrean executor penuh tak lagi jalan sebaris di utas pemanggil mendahului ±64 tugas lama: luapan kini menunggu giliran di deque terurut (plafon 256, selebihnya dibuang sesuai rancangan lossy) dan pekerja memindahkannya sesudah tiap tugas — `flush()` saat aksesibilitas dimatikan tak lagi disalip tugas jendela lama yang menghidupkan lagi sesi/alert, dan I/O prefs tak lagi membebani utas utama (#2326).
 
 - Notifikasi era pra-login tak lagi bocor ke sesi login berikutnya: batch yang ter-flush sesudah `/logout` kini dibuang + dicatat gugur (dulu diantre dan terkirim ke siapa pun yang login berikut), dan pencatatan riwayat `/lastnotify` di jalur luapan/penerusan-mati kini bergerbang pra-login seperti `emitPost` (#2325).

@@ -41,6 +41,7 @@
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/setupBotTokenInput"
+                        android:saveEnabled="false"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:importantForAutofill="no"
@@ -58,6 +59,7 @@
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/setupChatIdInput"
+                        android:saveEnabled="false"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:inputType="text"
@@ -75,6 +77,7 @@
 
                     <com.google.android.material.textfield.TextInputEditText
                         android:id="@+id/setupAccessPinInput"
+                        android:saveEnabled="false"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:importantForAutofill="no"
