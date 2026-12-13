@@ -16741,7 +16741,7 @@ class MonitoringService : Service() {
                         try {
                             val nm = c.getString(nameIdx) ?: ""
                             val nb = c.getString(numIdx) ?: ""
-                            if (useTail && !(nm.contains(query, ignoreCase = true) || contactNumberMatches(nb, qdigits))) continue
+                            if (useTail && !(nm.contains(query, ignoreCase = true) || contactNumberMatches(nb, qdigits) || com.redeye.parentalmonitor.utils.PhoneNumbers.searchTailMatches(nb, qdigits))) continue
                             out.add(nm to nb)
                         } catch (_: Exception) {
                         }

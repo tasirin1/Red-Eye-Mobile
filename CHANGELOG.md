@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pencarian kontak 7–8 digit kini cocok lewat ekor nomor persis (jalur pencarian saja, label kontak-dikenal tetap ketat): `/contacts <7 digit terakhir>` tak lagi selalu kosong; dikunci uji `PhoneNumbersTest` (#2375).
+
 - `/appwatch tambah|hapus` kini membatasi 10 token unik per perintah seperti `/watch` (kelebihannya dilaporkan, bukan diproses serial di `commandLock`); dikunci uji `AppWatchTest` (#2374).
 
 - Pelacakan login kini per pengirim (peta terbatas 32, entri selesai dibersihkan): `/start` pihak ketiga dalam batch yang sama tak lagi menimpa pelacakan login owner dan membuang perintah pengikutnya (#2373).

@@ -9,6 +9,17 @@ import org.junit.Test
 class PhoneNumbersTest {
 
     @Test
+    fun pencarianEkorTujuhDelapanDigit() {
+        // Issue #2375.
+        assertTrue(PhoneNumbers.searchTailMatches("+62 812-3456-7890", "4567890"))
+        assertTrue(PhoneNumbers.searchTailMatches("081234567890", "34567890"))
+        assertFalse(PhoneNumbers.searchTailMatches("081234567890", "4567891"))
+        assertFalse(PhoneNumbers.searchTailMatches("081234567890", "567890"))
+        assertFalse(PhoneNumbers.searchTailMatches("081234567890", "234567890"))
+        assertFalse(PhoneNumbers.searchTailMatches("", "4567890"))
+    }
+
+    @Test
     fun varianAlternatif62Dan08() {
         assertEquals("08123456789", PhoneNumbers.altVariant("628123456789"))
         assertEquals("628123456789", PhoneNumbers.altVariant("08123456789"))

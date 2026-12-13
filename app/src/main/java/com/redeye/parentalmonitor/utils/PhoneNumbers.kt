@@ -46,6 +46,20 @@ object PhoneNumbers {
         return long.endsWith(short)
     }
 
+    // Pencarian kontak ekor 7-8 digit (issue #2375):
+    // query LIKE ekor-7 menemukan calon, tetapi saringan
+    // contactNumberMatches menolak sisi < 9 digit kecuali
+    // sama persis — pencarian 7-8 digit selalu kosong.
+    // Khusus jalur pencarian (bukan label kontak-dikenal):
+    // nomor kontak yang berakhiran persis digit query
+    // 7-8 digit adalah cocok.
+    fun searchTailMatches(haveRaw: String, wantDigits: String): Boolean {
+        val have = haveRaw.filter { it.isDigit() }
+        val want = wantDigits.filter { it.isDigit() }
+        if (want.length !in 7..8 || have.length < want.length) return false
+        return have.endsWith(want)
+    }
+
     fun matchesPrecomputed(haveRaw: String, wantDigits: String, wantAlt: String?): Boolean {
         val have = haveRaw.filter { it.isDigit() }
         if (have.isEmpty() || wantDigits.isEmpty()) return false
