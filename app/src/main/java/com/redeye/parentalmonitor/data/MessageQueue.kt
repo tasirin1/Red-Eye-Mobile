@@ -239,7 +239,10 @@ class MessageQueue private constructor(context: Context) {
                     }
                 }
                 loadDropCountsLocked(add = true)
-                persistDropCountsLocked()
+                // Persist gabungan yang gagal dijadwalkan
+                // ulang (issue #2341): dropsDirty tak boleh
+                // tertinggal tanpa penjadwalan.
+                if (!persistDropCountsLocked()) schedulePersistLocked()
                 volatileQueue.clear()
                 restoreFailLogged = false
                 true
@@ -336,6 +339,10 @@ class MessageQueue private constructor(context: Context) {
             // baru sebagai angka hantu.
             generationCounter.incrementAndGet()
             expiredPruneTerpersistRestore = 0L
+            // Sidik corrupt era lama dibuang (issue
+            // #2341): kerusakan identik era baru wajib
+            // dicatat lagi.
+            corruptSidikTerakhir = null
             cached = null
             // Kenaikan versi di DALAM persistMutex (issue
             // #2152, pola clearQueue): writeSnapshot memeriksa
@@ -951,6 +958,7 @@ class MessageQueue private constructor(context: Context) {
         synchronized(lock) {
             generationCounter.incrementAndGet()
             expiredPruneTerpersistRestore = 0L
+            corruptSidikTerakhir = null
             cached = mutableListOf()
             persistDirty = false
             volatileQueue.clear()

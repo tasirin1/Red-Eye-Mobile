@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Sidik kerusakan antrean era lama kini dibuang di `clearQueue`/`reopenAfterStorageReset` (kerusakan identik era baru dicatat lagi), dan persist hitungan drop gabungan yang gagal saat restore dijadwalkan ulang alih-alih tertinggal tanpa penjadwalan (#2341).
+
 - Penjadwalan kirim dan pembatalan sengaja kini terserialkan satu kunci: penjadwalan yang menyela di antara `cancelUniqueWork` dan penolan penghitung tak lagi kehilangan increment/penanda masa depannya (#2340).
 
 - Cermin log audit era volatile kini dibuang saat upgrade penyimpanan (simetri jalur reopen): append pertama sesudah upgrade tak lagi menimpa log audit gabungan dengan isi cermin volatile saja (#2339).
