@@ -9210,19 +9210,29 @@ class MonitoringService : Service() {
     private var providerProbeSms = -1L
     private var providerProbeCall = -1L
 
-    private suspend fun checkAndSendNewData(): Boolean {
+    // Hasil cek data dibedakan (issue #2363): kunci sibuk
+    // bukan "tak ada data" — pemicu langsung yang gagal
+    // mengambil kunci karena siklus berkala memegangnya
+    // dulu membuang hasilnya dan mencap throttle, jadi
+    // SMS/panggilan baru menunggu siklus berkala berikut.
+    private enum class DataCheckHasil { ADA, TIDAK_ADA, SIBUK, PRA_LOGIN }
+
+    private suspend fun checkAndSendNewDataHasil(): DataCheckHasil {
         // Audit 2307: loop yang sudah jalan saat /logout tak
         // boleh terus mengumpulkan — cek rutin + pemicu
         // SMS/panggilan langsung gugur pra-login, sebelum
         // kunci data diambil.
-        if (awaitingOwnerLogin()) return false
-        if (!dataCheckLock.tryAcquire()) return false
+        if (awaitingOwnerLogin()) return DataCheckHasil.PRA_LOGIN
+        if (!dataCheckLock.tryAcquire()) return DataCheckHasil.SIBUK
         try {
-            return checkAndSendNewDataLocked()
+            return if (checkAndSendNewDataLocked()) DataCheckHasil.ADA else DataCheckHasil.TIDAK_ADA
         } finally {
             dataCheckLock.release()
         }
     }
+
+    private suspend fun checkAndSendNewData(): Boolean =
+        checkAndSendNewDataHasil() == DataCheckHasil.ADA
 
     private var lastImmediateCheckAt = 0L
     private val immediateCheckLock = Any()
@@ -9270,7 +9280,21 @@ class MonitoringService : Service() {
             try {
                 while (true) {
                     delay(1_500)
-                    checkAndSendNewData()
+                    // Kunci data dipegang siklus berkala
+                    // (issue #2363): tunggu dan coba lagi
+                    // alih-alih membuang pemicu — siklus
+                    // berkala mungkin sudah melewati
+                    // pembacaan SMS/panggilan yang memicu
+                    // cek ini. Plafon ±10 menit; cap
+                    // throttle hanya ditulis sesudah cek
+                    // sungguhan berjalan (atau plafon habis).
+                    var hasil = checkAndSendNewDataHasil()
+                    var tungguSibuk = 0
+                    while (hasil == DataCheckHasil.SIBUK && tungguSibuk < 120) {
+                        delay(5_000)
+                        tungguSibuk++
+                        hasil = checkAndSendNewDataHasil()
+                    }
                     // Cap throttle ditulis di AKHIR putaran
                     // (pola issue #751), bukan sebelum cek.
                     val again = synchronized(immediateCheckLock) {
