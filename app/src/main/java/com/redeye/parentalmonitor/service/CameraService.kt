@@ -495,7 +495,7 @@ class CameraService(context: Context) {
                         }
                         if (com.redeye.parentalmonitor.BuildConfig.DEBUG) Log.d(TAG, "Camera opened successfully")
                         onTrace("trace: camera opened")
-                        createCaptureSession(camera, jpegOrientation, mySeq, ::finishWithError, { onTrace(it) })
+                        createCaptureSession(camera, jpegOrientation, mySeq, done, ::finishWithError, { onTrace(it) })
                     } catch (e: Exception) {
                         finishWithError(e)
                     } catch (t: Throwable) {
@@ -828,7 +828,14 @@ class CameraService(context: Context) {
                                 override fun onConfigured(session: CameraCaptureSession) {
                                     var superseded = false
                                     synchronized(captureLock) {
-                                        if (sessionSeq.get() != mySeq) {
+                                        // Periksa done seperti
+                                        // onOpened (issue #2388):
+                                        // callback telat sesudah
+                                        // timeout tak boleh menimpa
+                                        // field sesi capture berikut
+                                        // atau memulai recorder yang
+                                        // sudah di-release.
+                                        if (done.get() || sessionSeq.get() != mySeq) {
                                             try { session.close() } catch (_: Exception) { }
                                             superseded = true
                                         } else {
@@ -1146,6 +1153,7 @@ class CameraService(context: Context) {
         camera: CameraDevice,
         jpegOrientation: Int,
         mySeq: Int,
+        done: java.util.concurrent.atomic.AtomicBoolean,
         onError: (Exception) -> Unit,
         onTrace: (String) -> Unit = {}
     ) {
@@ -1165,7 +1173,13 @@ class CameraService(context: Context) {
                     override fun onConfigured(session: CameraCaptureSession) {
                         var superseded = false
                         synchronized(captureLock) {
-                            if (sessionSeq.get() != mySeq) {
+                            // Periksa done seperti onOpened
+                            // (issue #2388): callback telat
+                            // sesudah timeout menutup sesinya
+                            // sendiri, tak menimpa field sesi
+                            // capture berikut dan tak menjalankan
+                            // metering lama (stillArmed global).
+                            if (done.get() || sessionSeq.get() != mySeq) {
                                 try { session.close() } catch (_: Exception) { }
                                 superseded = true
                             } else {

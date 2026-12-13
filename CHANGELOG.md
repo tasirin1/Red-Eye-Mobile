@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `onConfigured` CameraService (foto dan video) kini memeriksa `done` seperti `onOpened`: callback sesi yang tiba sesudah timeout menutup sesinya sendiri tanpa menimpa field sesi capture berikutnya, menjalankan metering lama, atau memulai recorder yang sudah di-release (#2388).
+
 - `collectSnapshot` kini me-recycle seluruh daftar jendela split-screen termasuk sisa sesudah jendela terpilih (tanpa mengambil akarnya): objek jendela ekor daftar tak lagi bocor tiap pindaian pada API <33, akar terpilih tetap hidup sampai selesai ditelusuri (#2387).
 
 - Cache `contentEventsOn` A11yMonitor direset pada bind/unbind layanan aksesibilitas: ikatan baru yang mulai dari serviceInfo XML (event konten nyala) tak lagi diwarisi cache mati ikatan sebelumnya (#2386).
