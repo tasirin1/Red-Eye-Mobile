@@ -338,6 +338,28 @@ def _lewati_interpolasi_rapat(isi, i):
     return j
 
 
+# Pola lompatan potong mesin leksikal (issue #2353):
+# _pindai_komentar/_peta_kurung/_buang_interpolasi dulu
+# berjalan aksara demi aksara atas seluruh teks — blob
+# kandidat megabita (CHANGELOG.md) dipindai belasan detik
+# per commit dan job verifikasi run tag maraton membengkak
+# 36 menit. Kini tiap keadaan melompat langsung ke aksara
+# khusus berikutnya; potong di antaranya disalin/diganti
+# persis seperti lintasan per aksara, jadi keluaran dan
+# keadaan akhir identik (dibuktikan uji diferensial atas
+# seluruh berkas repo + suite tools/tests).
+_KHUSUS_KODE = re.compile(r'/\*|//|"""|"|' + "'")
+_KHUSUS_TEMPLAT = re.compile(r'/\*|//|"""|"|' + "'|[{}]")
+_KHUSUS_KODE_KURUNG = re.compile(r'/\*|//|"""|"|' + "'|[()]")
+_KHUSUS_TEMPLAT_KURUNG = re.compile(r'/\*|//|"""|"|' + "'|[{}()]")
+_KHUSUS_BARIS = re.compile(r"[\r\n]")
+_KHUSUS_BLOK = re.compile(r"/\*|\*/")
+_KHUSUS_STRING = re.compile(r'\\|\$\{|"|\n')
+_KHUSUS_STRING_MENTAH = re.compile(r'\$\{|"""')
+_KHUSUS_HURUF = re.compile(r"\\|'|\n")
+_BUKAN_BARU = re.compile(r"[^\n]")
+
+
 def _buang_interpolasi(teks):
     """Buang sisipan templat dari teks yang dipadatkan
     (issue #1909): ${...} dibuang utuh dengan kurung
@@ -351,11 +373,20 @@ def _buang_interpolasi(teks):
     out = []
     i, n = 0, len(teks)
     while i < n:
-        if teks[i] == "$" and teks[i + 1:i + 2] == "{":
+        # Lompatan potong (issue #2353): hanya '$' yang
+        # khusus; rentang sebelum '$' berikutnya disalin
+        # utuh persis seperti lintasan per aksara.
+        j = teks.find("$", i)
+        if j < 0:
+            out.append(teks[i:])
+            break
+        if j > i:
+            out.append(teks[i:j])
+            i = j
+        if teks[i + 1:i + 2] == "{":
             i = _lewati_interpolasi_rapat(teks, i)
             continue
-        if teks[i] == "$" and (teks[i + 1:i + 2].isalpha()
-                               or teks[i + 1:i + 2] == "_"):
+        if teks[i + 1:i + 2].isalpha() or teks[i + 1:i + 2] == "_":
             j = i + 1
             while j < n and (teks[j].isalnum() or teks[j] == "_"):
                 j += 1
@@ -884,6 +915,16 @@ def _pindai_komentar(teks, copot_baris=False, tumpukan=None):
         dua = teks[i:i + 2]
         if keadaan == "kode" or (isinstance(keadaan, tuple)
                                  and keadaan[0] == "templat"):
+            pola_khusus = _KHUSUS_TEMPLAT if keadaan != "kode" \
+                else _KHUSUS_KODE
+            cocok = pola_khusus.search(teks, i)
+            if cocok is None:
+                hasil.append(teks[i:])
+                break
+            if cocok.start() > i:
+                hasil.append(teks[i:cocok.start()])
+                i = cocok.start()
+                continue
             if dua == "/*":
                 tumpukan.append(("blok", 1))
                 hasil.append(" ")
@@ -919,11 +960,28 @@ def _pindai_komentar(teks, copot_baris=False, tumpukan=None):
                 hasil.append(c)
                 i += 1
         elif keadaan == "baris":
+            cocok = _KHUSUS_BARIS.search(teks, i)
+            if cocok is None:
+                hasil.append(" " * (n - i) if copot_baris else teks[i:])
+                break
+            if cocok.start() > i:
+                hasil.append(" " * (cocok.start() - i)
+                             if copot_baris else teks[i:cocok.start()])
+                i = cocok.start()
+                continue
             hasil.append(c if c in "\r\n" or not copot_baris else " ")
             i += 1
             if c in "\r\n":
                 tumpukan.pop()
         elif isinstance(keadaan, tuple) and keadaan[0] == "blok":
+            cocok = _KHUSUS_BLOK.search(teks, i)
+            if cocok is None:
+                hasil.append(_BUKAN_BARU.sub(" ", teks[i:]))
+                break
+            if cocok.start() > i:
+                hasil.append(_BUKAN_BARU.sub(" ", teks[i:cocok.start()]))
+                i = cocok.start()
+                continue
             if dua == "/*":
                 tumpukan[-1] = ("blok", keadaan[1] + 1)
                 hasil.append(" ")
@@ -939,6 +997,16 @@ def _pindai_komentar(teks, copot_baris=False, tumpukan=None):
                 hasil.append("\n" if c == "\n" else " ")
                 i += 1
         elif isinstance(keadaan, tuple) and keadaan[0] == "string":
+            pola_khusus = _KHUSUS_STRING_MENTAH if keadaan[1] \
+                else _KHUSUS_STRING
+            cocok = pola_khusus.search(teks, i)
+            if cocok is None:
+                hasil.append(teks[i:])
+                break
+            if cocok.start() > i:
+                hasil.append(teks[i:cocok.start()])
+                i = cocok.start()
+                continue
             if c == "\\" and not keadaan[1]:
                 hasil.append(teks[i:i + 2])
                 i += 2
@@ -964,6 +1032,14 @@ def _pindai_komentar(teks, copot_baris=False, tumpukan=None):
                 hasil.append(c)
                 i += 1
         elif keadaan == "huruf":
+            cocok = _KHUSUS_HURUF.search(teks, i)
+            if cocok is None:
+                hasil.append(teks[i:])
+                break
+            if cocok.start() > i:
+                hasil.append(teks[i:cocok.start()])
+                i = cocok.start()
+                continue
             if c == "\\":
                 hasil.append(teks[i:i + 2])
                 i += 2
@@ -1008,6 +1084,14 @@ def _peta_kurung(teks):
         dua = teks[i:i + 2]
         if mode == "kode" or (isinstance(mode, tuple)
                               and mode[0] == "templat"):
+            pola_khusus = _KHUSUS_TEMPLAT_KURUNG if mode != "kode" \
+                else _KHUSUS_KODE_KURUNG
+            cocok = pola_khusus.search(teks, i)
+            if cocok is None:
+                break
+            if cocok.start() > i:
+                i = cocok.start()
+                continue
             if dua == "/*":
                 keadaan.append(("blok", 1))
                 i += 2
@@ -1039,10 +1123,22 @@ def _peta_kurung(teks):
                     peta[tumpukan_kurung.pop()] = i
                 i += 1
         elif mode == "baris":
+            cocok = _KHUSUS_BARIS.search(teks, i)
+            if cocok is None:
+                break
+            if cocok.start() > i:
+                i = cocok.start()
+                continue
             i += 1
             if c in "\r\n":
                 keadaan.pop()
         elif isinstance(mode, tuple) and mode[0] == "blok":
+            cocok = _KHUSUS_BLOK.search(teks, i)
+            if cocok is None:
+                break
+            if cocok.start() > i:
+                i = cocok.start()
+                continue
             if dua == "/*":
                 keadaan[-1] = ("blok", mode[1] + 1)
                 i += 2
@@ -1055,6 +1151,14 @@ def _peta_kurung(teks):
             else:
                 i += 1
         elif isinstance(mode, tuple) and mode[0] == "string":
+            pola_khusus = _KHUSUS_STRING_MENTAH if mode[1] \
+                else _KHUSUS_STRING
+            cocok = pola_khusus.search(teks, i)
+            if cocok is None:
+                break
+            if cocok.start() > i:
+                i = cocok.start()
+                continue
             if c == "\\" and not mode[1]:
                 i += 2
             elif dua == "${":
@@ -1072,6 +1176,12 @@ def _peta_kurung(teks):
             else:
                 i += 1
         elif mode == "huruf":
+            cocok = _KHUSUS_HURUF.search(teks, i)
+            if cocok is None:
+                break
+            if cocok.start() > i:
+                i = cocok.start()
+                continue
             if c == "\\":
                 i += 2
             elif c == "'":

@@ -1,5 +1,9 @@
 ## [Unreleased]
 
+### Changed
+
+- Gerbang verifikasi path kini jauh lebih cepat pada rentang antar-rilis: vonis pemindai token dimemo per OID blob (blob yang sama tak dipindai ulang di tiap commit), mesin leksikal `cek-token.py` melompat antar aksara khusus alih-alih berjalan aksara demi aksara, dan sapuan riwayat rentang panjang berjalan paralel per potongan commit — vonis dan pesan kegagalan identik (uji diferensial atas seluruh berkas repo + repo sintetis bertoken tanam), job verifikasi run tag yang sebelumnya 36 menit menyusut drastis (#2353).
+
 ## [1.6.726] - 2026-12-13
 
 ### Fixed

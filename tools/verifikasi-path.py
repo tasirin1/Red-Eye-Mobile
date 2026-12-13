@@ -2148,6 +2148,61 @@ def _vonis_isi_besar(isi):
     return False
 
 
+# Memo vonis blob per OID (issue #2353): sapuan riwayat
+# menilai pohon TIAP commit dalam rentang, padahal blob
+# yang sama (OID sama) muncul lagi di commit berikutnya
+# — berkas kandidat besar yang tak berubah (mis.
+# MonitoringService.kt) dipindai ulang puluhan kali dan
+# job verifikasi run tag maraton membengkak sampai 36
+# menit. Vonis mengandung_token/_vonis_isi_besar murni
+# fungsi isi blob, jadi OID yang sama pasti vonis yang
+# sama; memo tidak mengubah vonis, hanya melewati
+# pemindaian ulang. Dikosongkan di prolog utama()
+# mengikuti pola reset cache lain (issue #1528).
+_memo_blob = {}
+_memo_blob_bytes = [0]
+_memo_rapat = {}
+_memo_gabungan = {}
+
+
+def _peta_oid_pohon(sha):
+    """Peta path -> OID blob pohon commit sha (satu ls-tree)."""
+    out = jalan_biner("git", "ls-tree", "-r", "-z", sha) or b""
+    peta = {}
+    for entri in out.split(b"\x00"):
+        if not entri:
+            continue
+        meta, _, path_b = entri.partition(b"\t")
+        bagian = meta.split()
+        if len(bagian) == 3 and bagian[1] == b"blob":
+            peta[path_b.decode("utf-8", "surrogateescape")] = \
+                bagian[2].decode("ascii", "replace")
+    return peta
+
+
+def _blob_riwayat(sha, path, peta_oid):
+    """(mentah, isi, vonis_token) blob path@sha, termemo OID.
+
+    Kegagalan ambil blob (mentah None) tidak dimemo:
+    vonisnya mengikuti jalur lama persis
+    (mengandung_token(None)) dan percobaan berikutnya
+    tetap mencoba ambil lagi.
+    """
+    oid = peta_oid.get(path)
+    if oid is not None and oid in _memo_blob:
+        return _memo_blob[oid]
+    mentah = jalan_biner("git", "show", "%s:%s" % (sha, path))
+    isi = _dekode(mentah) if mentah is not None else None
+    hasil = (mentah, isi, mengandung_token(isi))
+    if oid is not None and mentah is not None:
+        if _memo_blob_bytes[0] > 134217728:
+            _memo_blob.clear()
+            _memo_blob_bytes[0] = 0
+        _memo_blob[oid] = hasil
+        _memo_blob_bytes[0] += len(mentah)
+    return hasil
+
+
 def cek_secret_riwayat(gagal, rentang):
     """Pindai token di pohon TIAP commit dalam rentang (issue #750).
 
@@ -2155,13 +2210,60 @@ def cek_secret_riwayat(gagal, rentang):
     lagi di dalam rentang yang sama, padahal kedua commit ikut terkirim
     dan token itu hidup permanen di riwayat git. Pindai pohon tiap
     commit dalam rentang agar pola "sudah kuhapus kok" tetap tertangkap.
+
+    Rentang panjang dipindai paralel per potongan commit
+    berurutan (issue #2353): tiap pekerja menjalankan
+    inti yang sama atas potongannya dan mengembalikan
+    kegagalan pertamanya; kegagalan yang dilaporkan
+    adalah milik potongan terawal yang gagal — persis
+    kegagalan pertama lintasan sekuensial, karena
+    potongan membagi daftar commit berurutan tanpa
+    mengubah urutan di dalamnya. VERIFIKASI_SEKUENSIAL=1
+    memaksa lintasan lama; kegagalan pool pun jatuh ke
+    sekuensial, bukan ke vonis kosong.
     """
     daftar_commit = jalan("git", "rev-list", rentang) or ""
-    tip_rentang = daftar_commit.splitlines()[0].strip() if daftar_commit.strip() else ""
-    for sha in daftar_commit.splitlines():
+    shas = [x.strip() for x in daftar_commit.splitlines() if x.strip()]
+    tip_rentang = shas[0] if shas else ""
+    pekerja = min(4, os.cpu_count() or 1)
+    if len(shas) >= 8 and pekerja >= 2 and \
+            os.environ.get("VERIFIKASI_SEKUENSIAL") != "1":
+        ukuran = (len(shas) + pekerja - 1) // pekerja
+        potongan = [shas[i:i + ukuran]
+                    for i in range(0, len(shas), ukuran)]
+        try:
+            import multiprocessing
+            with multiprocessing.Pool(pekerja) as pool:
+                hasil = pool.map(_cek_potongan_commit, potongan)
+        except Exception:
+            hasil = None
+        if hasil is not None:
+            for pesan in hasil:
+                if pesan is not None:
+                    gagal.append(pesan)
+                    return
+            _cek_belahan_lintas_commit(gagal, tip_rentang)
+            return
+    _cek_secret_riwayat_inti(gagal, shas)
+    if gagal:
+        return
+    _cek_belahan_lintas_commit(gagal, tip_rentang)
+
+
+def _cek_potongan_commit(shas):
+    """Pekerja pool: pesan kegagalan pertama potongan
+    commit ini, atau None bila bersih."""
+    gagal = []
+    _cek_secret_riwayat_inti(gagal, shas)
+    return gagal[0] if gagal else None
+
+
+def _cek_secret_riwayat_inti(gagal, daftar_sha):
+    for sha in daftar_sha:
         sha = sha.strip()
         if not sha:
             continue
+        peta_oid = _peta_oid_pohon(sha)
         # Format -z (issue #1627): tanpa itu git mengutip
         # nama non-ASCII gaya C dan path hasil parse tak
         # bisa dibuka git show — berkas bernama seperti
@@ -2184,9 +2286,8 @@ def cek_secret_riwayat(gagal, rentang):
             # kanal kandidat di bawah: ambil blob, dekode,
             # nilai mengandung_token. Tak terkonfirmasi =
             # bukan vonis; lanjut ke berkas/commit berikut.
-            mentah = jalan_biner("git", "show", "%s:%s" % (sha, path))
-            isi = _dekode(mentah) if mentah is not None else None
-            if not mengandung_token(isi):
+            mentah, isi, vonis = _blob_riwayat(sha, path, peta_oid)
+            if not vonis:
                 continue
             if mentah is not None and b"\x00" in mentah:
                 gagal.append("Kemungkinan token bot asli di berkas BINER %s "
@@ -2215,9 +2316,8 @@ def cek_secret_riwayat(gagal, rentang):
                          r"[0-9]{6,}|[A-Za-z0-9+/=_-]{40,}", sha) or ""
         for teks in pecah_nama(kandidat):
             path = teks.split(":", 1)[1] if ":" in teks else teks
-            mentah = jalan_biner("git", "show", "%s:%s" % (sha, path))
-            isi = _dekode(mentah) if mentah is not None else None
-            if mengandung_token(isi):
+            mentah, isi, vonis = _blob_riwayat(sha, path, peta_oid)
+            if vonis:
                 gagal.append("Kemungkinan token bot asli (base64/terbelah) "
                              "di %s pada commit %s (riwayat rentang) — "
                              "token tetap hidup di riwayat walau sudah "
@@ -2245,16 +2345,30 @@ def cek_secret_riwayat(gagal, rentang):
             path = path.strip()
             if not path:
                 continue
-            mentah = jalan_biner("git", "show", "%s:%s" % (sha, path))
-            if mentah is None:
-                continue
-            isi = _dekode(mentah)
-            if isi is None:
-                continue
-            rapat = isi.replace("\r", "").replace("\n", "")
-            if not _kandidat_rapat(rapat):
-                continue
-            if _vonis_isi_besar(isi):
+            oid_rapat = peta_oid.get(path)
+            if oid_rapat is not None and oid_rapat in _memo_rapat:
+                if not _memo_rapat[oid_rapat]:
+                    continue
+            else:
+                mentah, isi, vonis_blob = _blob_riwayat(
+                    sha, path, peta_oid)
+                if mentah is None or isi is None:
+                    continue
+                rapat = isi.replace("\r", "").replace("\n", "")
+                # _vonis_isi_besar atas isi <=2 MiB adalah
+                # mengandung_token(isi) persis (issue #1675)
+                # — vonis yang sama dengan kanal kandidat
+                # untuk blob ini, pakai ulang dari memo
+                # alih-alih memindai blob besar dua kali
+                # per commit (issue #2353).
+                vonis_rapat = vonis_blob if len(isi) <= 2097152 \
+                    else _vonis_isi_besar(isi)
+                hasil_rapat = _kandidat_rapat(rapat) and vonis_rapat
+                if oid_rapat is not None:
+                    _memo_rapat[oid_rapat] = hasil_rapat
+                if not hasil_rapat:
+                    continue
+            if True:
                 gagal.append("Kemungkinan token bot asli (base64/terbelah) "
                              "di %s pada commit %s (riwayat rentang) — "
                              "token tetap hidup di riwayat walau sudah "
@@ -2423,19 +2537,28 @@ def cek_secret_riwayat(gagal, rentang):
         # ini: kandidat dulu (regex run atas gabungan
         # rapat), vonis tetap mengandung_token.
         gabungan_isi = []
+        gabungan_oid = []
         for path in dict.fromkeys(pecah_nama(berubah_kandidat)):
             path = path.strip()
             if not path:
                 continue
-            mentah_g = jalan_biner("git", "show", "%s:%s" % (sha, path))
+            mentah_g, isi_g, _vonis_g = _blob_riwayat(sha, path, peta_oid)
             if mentah_g is None:
                 continue
-            isi_g = _dekode(mentah_g)
             if isi_g is not None:
                 gabungan_isi.append(isi_g)
+                gabungan_oid.append(peta_oid.get(path))
         if len(gabungan_isi) >= 2:
-            rapat_g = "".join(gabungan_isi).replace("\r", "").replace("\n", "")
-            if _kandidat_rapat(rapat_g) and _vonis_isi_besar("\n".join(gabungan_isi)):
+            kunci_gab = tuple(gabungan_oid)
+            if None not in kunci_gab and kunci_gab in _memo_gabungan:
+                hasil_gab = _memo_gabungan[kunci_gab]
+            else:
+                rapat_g = "".join(gabungan_isi).replace("\r", "").replace("\n", "")
+                hasil_gab = _kandidat_rapat(rapat_g) and \
+                    _vonis_isi_besar("\n".join(gabungan_isi))
+                if None not in kunci_gab:
+                    _memo_gabungan[kunci_gab] = hasil_gab
+            if hasil_gab:
                 gagal.append("Kemungkinan token bot asli (base64/terbelah lintas "
                              "berkas) pada commit %s (riwayat rentang) — token "
                              "tetap hidup di riwayat walau sudah dihapus di pohon "
@@ -2452,8 +2575,8 @@ def cek_secret_riwayat(gagal, rentang):
                     continue
                 teks = mentah_nama.decode("utf-8", errors="surrogateescape")
                 path = teks.split(":", 1)[1] if ":" in teks else teks
-                mentah = jalan_biner("git", "show", "%s:%s" % (sha, path))
-                if mentah is not None and mengandung_token(_dekode(mentah)):
+                mentah, isi, vonis = _blob_riwayat(sha, path, peta_oid)
+                if mentah is not None and vonis:
                     gagal.append("Kemungkinan token bot asli (UTF-16) "
                                  "di %s pada commit %s (riwayat rentang) — "
                                  "token tetap hidup di riwayat walau sudah "
@@ -2473,9 +2596,8 @@ def cek_secret_riwayat(gagal, rentang):
             path = path.strip()
             if not path:
                 continue
-            mentah = jalan_biner("git", "show", "%s:%s" % (sha, path))
-            if mentah is not None and _utf16_tanpa_bom(mentah) and \
-                    mengandung_token(_dekode(mentah)):
+            mentah, isi, vonis = _blob_riwayat(sha, path, peta_oid)
+            if mentah is not None and _utf16_tanpa_bom(mentah) and vonis:
                 gagal.append("Kemungkinan token bot asli (UTF-16 "
                              "tanpa BOM) di %s pada commit %s (riwayat "
                              "rentang) — token tetap hidup di riwayat "
@@ -2483,7 +2605,6 @@ def cek_secret_riwayat(gagal, rentang):
                              "Kredensial hanya via input manual "
                              "SetupActivity" % (path, sha[:8]))
                 return
-    _cek_belahan_lintas_commit(gagal, tip_rentang)
 
 
 def _cek_belahan_lintas_commit(gagal, tip_rentang):
@@ -4374,6 +4495,14 @@ def utama():
     # ini dengan tangan di beberapa tempat sebagai
     # tambalan; kini prolog sendiri yang menolkannya.
     _cek_tag_sudah_jalan = False
+    # Memo vonis blob (issue #2353) ikut dikosongkan:
+    # vonisnya murni fungsi isi, tetapi proses yang
+    # menjalankan utama() dua kali tidak boleh mewarisi
+    # memo lari sebelumnya.
+    _memo_blob.clear()
+    _memo_blob_bytes[0] = 0
+    _memo_rapat.clear()
+    _memo_gabungan.clear()
     # Ikatan pemindai token dimuat ulang (issue #1569):
     # binding dibekukan saat impor — impor yang terjadi
     # saat cek-token.py hilang mengikat fallback literal
