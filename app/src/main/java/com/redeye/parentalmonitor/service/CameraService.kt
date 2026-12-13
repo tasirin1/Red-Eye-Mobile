@@ -680,9 +680,16 @@ class CameraService(context: Context) {
                 // walau stop Runnable juga berjalan.
                 val ownsDevice = activeRecorder === finishedRecorder
                 if (ownsDevice) activeRecorder = null
+                // Identitas sesi/device ditangkap sebelum
+                // callback (issue #2342): capturing sudah
+                // dilepas di atas, jadi capture baru bisa
+                // mulai selama onVideoTaken — teardown lama
+                // tak boleh menutup sesi capture baru itu.
+                val sesiSelesai = captureSession
+                val deviceSelesai = cameraDevice
                 onVideoTaken(file)
                 if (ownsDevice) {
-                    try { teardownDevice() } catch (_: Exception) { }
+                    try { teardownDeviceBilaSama(sesiSelesai, deviceSelesai) } catch (_: Exception) { }
                 }
                 if (com.redeye.parentalmonitor.BuildConfig.DEBUG) Log.i(TAG, "Video saved")
             } else {
@@ -1279,8 +1286,21 @@ class CameraService(context: Context) {
         return file
     }
 
-    private fun teardownDevice() {
+    // Teardown berpenjaga identitas (issue #2342):
+    // hanya tutup field yang masih milik sesi yang
+    // selesai; bila capture baru sudah mengganti
+    // sesi/device, field itu miliknya.
+    private fun teardownDeviceBilaSama(sesi: CameraCaptureSession?, device: CameraDevice?) {
+        teardownDevice(sesi, device, berpenjaga = true)
+    }
+
+    private fun teardownDevice(
+        sesiHarap: CameraCaptureSession? = null,
+        deviceHarap: CameraDevice? = null,
+        berpenjaga: Boolean = false
+    ) {
         synchronized(captureLock) {
+            if (berpenjaga && (captureSession !== sesiHarap || cameraDevice !== deviceHarap)) return
             try { captureSession?.close() } catch (_: Exception) { }
             captureSession = null
             try { cameraDevice?.close() } catch (_: Exception) { }

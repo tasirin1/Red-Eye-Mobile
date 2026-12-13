@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Teardown kamera sesudah video selesai kini berpenjaga identitas sesi/device: capture baru yang mulai selama callback `onVideoTaken` tak lagi sesinya ditutup teardown lama (#2342).
+
 - Sidik kerusakan antrean era lama kini dibuang di `clearQueue`/`reopenAfterStorageReset` (kerusakan identik era baru dicatat lagi), dan persist hitungan drop gabungan yang gagal saat restore dijadwalkan ulang alih-alih tertinggal tanpa penjadwalan (#2341).
 
 - Penjadwalan kirim dan pembatalan sengaja kini terserialkan satu kunci: penjadwalan yang menyela di antara `cancelUniqueWork` dan penolan penghitung tak lagi kehilangan increment/penanda masa depannya (#2340).
