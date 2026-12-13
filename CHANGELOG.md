@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cek monitoring dimatikan sengaja di `BootRestartWorker` kini mendahului cabang auth-blocked/storage-fallback: perangkat yang dimatikan owner tak lagi dipasangi lagi alarm penjaga saat retry habis (#2343).
+
 - Teardown kamera sesudah video selesai kini berpenjaga identitas sesi/device: capture baru yang mulai selama callback `onVideoTaken` tak lagi sesinya ditutup teardown lama (#2342).
 
 - Sidik kerusakan antrean era lama kini dibuang di `clearQueue`/`reopenAfterStorageReset` (kerusakan identik era baru dicatat lagi), dan persist hitungan drop gabungan yang gagal saat restore dijadwalkan ulang alih-alih tertinggal tanpa penjadwalan (#2341).

@@ -151,14 +151,6 @@ class BootRestartWorker(
             com.redeye.parentalmonitor.utils.NetworkUtils.sweepAuthBlock(prefs)
         } catch (_: Exception) {
         }
-        // If auth is blocked, schedule retry instead of giving up
-        if (com.redeye.parentalmonitor.utils.NetworkUtils.isAuthBlocked(prefs)) {
-            return if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
-        }
-        if (!prefs.isStorageEncrypted) {
-            postStorageFallbackReminder(appContext)
-            return if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
-        }
         if (prefs.userDisabledMonitoring || !prefs.userConsentedMonitoring || !prefs.isMonitoringEnabled) {
             MessageScheduler.cancelWatchdog(appContext)
             // Alarm Liveness ikut dibatalkan (issue #1563):
@@ -169,6 +161,14 @@ class BootRestartWorker(
             // berhenti Setup membatalkan keduanya.
             try { Liveness.cancel(appContext) } catch (_: Exception) { }
             return Result.success()
+        }
+        // If auth is blocked, schedule retry instead of giving up
+        if (com.redeye.parentalmonitor.utils.NetworkUtils.isAuthBlocked(prefs)) {
+            return if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
+        }
+        if (!prefs.isStorageEncrypted) {
+            postStorageFallbackReminder(appContext)
+            return if (runAttemptCount < 5) Result.retry() else menyerahDenganJaring()
         }
         // Liveness dipasang SESUDAH cek nonaktif di atas (issue
         // #1245): run sisa pekerjaan boot-restart yang menembak
