@@ -680,16 +680,22 @@ class CameraService(context: Context) {
                 // walau stop Runnable juga berjalan.
                 val ownsDevice = activeRecorder === finishedRecorder
                 if (ownsDevice) activeRecorder = null
-                // Identitas sesi/device ditangkap sebelum
-                // callback (issue #2342): capturing sudah
-                // dilepas di atas, jadi capture baru bisa
-                // mulai selama onVideoTaken — teardown lama
-                // tak boleh menutup sesi capture baru itu.
+                // Identitas sesi/device/reader/surface/
+                // texture ditangkap sebelum callback
+                // (issue #2342, diperluas #2390):
+                // capturing sudah dilepas di atas, jadi
+                // capture baru bisa mulai selama
+                // onVideoTaken — teardown lama tak boleh
+                // menutup milik capture baru itu, tetapi
+                // milik sesi selesai tetap wajib ditutup.
                 val sesiSelesai = captureSession
                 val deviceSelesai = cameraDevice
+                val readerSelesai = imageReader
+                val surfaceSelesai = meteringSurface
+                val textureSelesai = meteringTexture
                 onVideoTaken(file)
                 if (ownsDevice) {
-                    try { teardownDeviceBilaSama(sesiSelesai, deviceSelesai) } catch (_: Exception) { }
+                    try { teardownDeviceBilaSama(sesiSelesai, deviceSelesai, readerSelesai, surfaceSelesai, textureSelesai) } catch (_: Exception) { }
                 }
                 if (com.redeye.parentalmonitor.BuildConfig.DEBUG) Log.i(TAG, "Video saved")
             } else {
@@ -1300,33 +1306,104 @@ class CameraService(context: Context) {
         return file
     }
 
-    // Teardown berpenjaga identitas (issue #2342):
-    // hanya tutup field yang masih milik sesi yang
-    // selesai; bila capture baru sudah mengganti
-    // sesi/device, field itu miliknya.
-    private fun teardownDeviceBilaSama(sesi: CameraCaptureSession?, device: CameraDevice?) {
-        teardownDevice(sesi, device, berpenjaga = true)
+    // Teardown berpenjaga identitas per-field (issue
+    // #2342, diperbaiki #2390): penjaga lama
+    // semua-atau-tidak — satu field berganti membuat
+    // teardown return menyeluruh dan sesi/reader lama
+    // bocor, sedangkan reader/surface/texture tak
+    // dijaga sama sekali sehingga bisa menutup milik
+    // capture baru. Kini tiap field dinilai sendiri:
+    // field yang masih menunjuk objek sesi selesai
+    // ditutup + dinullkan; field yang sudah diganti
+    // capture baru dibiarkan, dan objek sesi selesai
+    // yang yatim ditutup langsung.
+    private fun teardownDeviceBilaSama(
+        sesi: CameraCaptureSession?,
+        device: CameraDevice?,
+        reader: ImageReader?,
+        surface: android.view.Surface?,
+        texture: android.graphics.SurfaceTexture?
+    ) {
+        teardownDevice(sesi, device, reader, surface, texture, berpenjaga = true)
     }
 
     private fun teardownDevice(
         sesiHarap: CameraCaptureSession? = null,
         deviceHarap: CameraDevice? = null,
+        readerHarap: ImageReader? = null,
+        surfaceHarap: android.view.Surface? = null,
+        textureHarap: android.graphics.SurfaceTexture? = null,
         berpenjaga: Boolean = false
     ) {
+        var hentikanBenang = true
         synchronized(captureLock) {
-            if (berpenjaga && (captureSession !== sesiHarap || cameraDevice !== deviceHarap)) return
-            try { captureSession?.close() } catch (_: Exception) { }
-            captureSession = null
-            try { cameraDevice?.close() } catch (_: Exception) { }
-            cameraDevice = null
-            try { imageReader?.close() } catch (_: Exception) { }
-            imageReader = null
-            try { meteringSurface?.release() } catch (_: Exception) { }
-            meteringSurface = null
-            try { meteringTexture?.release() } catch (_: Exception) { }
-            meteringTexture = null
+            if (!berpenjaga) {
+                try { captureSession?.close() } catch (_: Exception) { }
+                captureSession = null
+                try { cameraDevice?.close() } catch (_: Exception) { }
+                cameraDevice = null
+                try { imageReader?.close() } catch (_: Exception) { }
+                imageReader = null
+                try { meteringSurface?.release() } catch (_: Exception) { }
+                meteringSurface = null
+                try { meteringTexture?.release() } catch (_: Exception) { }
+                meteringTexture = null
+            } else {
+                var adaPengganti = false
+                if (captureSession === sesiHarap) {
+                    try { captureSession?.close() } catch (_: Exception) { }
+                    captureSession = null
+                } else {
+                    adaPengganti = true
+                    try { sesiHarap?.close() } catch (_: Exception) { }
+                }
+                if (cameraDevice === deviceHarap) {
+                    try { cameraDevice?.close() } catch (_: Exception) { }
+                    cameraDevice = null
+                } else {
+                    adaPengganti = true
+                    try { deviceHarap?.close() } catch (_: Exception) { }
+                }
+                if (imageReader === readerHarap) {
+                    try { imageReader?.close() } catch (_: Exception) { }
+                    imageReader = null
+                } else {
+                    adaPengganti = true
+                    try { readerHarap?.close() } catch (_: Exception) { }
+                }
+                if (meteringSurface === surfaceHarap) {
+                    try { meteringSurface?.release() } catch (_: Exception) { }
+                    meteringSurface = null
+                } else {
+                    adaPengganti = true
+                    try { surfaceHarap?.release() } catch (_: Exception) { }
+                }
+                if (meteringTexture === textureHarap) {
+                    try { meteringTexture?.release() } catch (_: Exception) { }
+                    meteringTexture = null
+                } else {
+                    adaPengganti = true
+                    try { textureHarap?.release() } catch (_: Exception) { }
+                }
+                // Benang latar milik capture baru bila ada
+                // field yang sudah digantinya atau capture
+                // baru sedang berjalan (capturing di-CAS di
+                // bawah captureLock yang sama, jadi penilaian
+                // ini terserial dengan awal capture baru).
+                if (adaPengganti || capturing.get()) hentikanBenang = false
+            }
         }
-        stopBackgroundThread()
+        if (!berpenjaga) {
+            stopBackgroundThread()
+        } else if (hentikanBenang) {
+            // Periksa ulang + hentikan di bawah kunci
+            // yang sama dengan CAS capturing capture baru:
+            // capture yang mulai sesudah penilaian di atas
+            // tak boleh kehilangan benang latarnya.
+            synchronized(captureLock) {
+                if (!capturing.get()) stopBackgroundThread()
+            }
+        }
     }
 
     private fun cleanup() {
