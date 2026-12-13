@@ -2,6 +2,7 @@
 
 ### Changed
 
+- Semua workflow kini berjalan dengan `pipefail`: kegagalan perintah di kiri pipe tak lagi tertelan kode keluar perintah kanan (kelas insiden gerbang lolos Audit-202 mati permanen) (#2356).
 - Langkah Android Lint peringatan-saja tak lagi memunculkan anotasi error merah di halaman run saat semua job hijau: kode keluarnya ditangkap di dalam langkah dan ringkasannya ditulis ke ringkasan job, laporan tetap diunggah (#2354).
 - Langkah Detekt dan autobuild CodeQL kini mencoba ulang sekali saat resolusi dependensi gagal karena jaringan (Maven Central 429) — gangguan luar tak lagi menyamar jadi build merah; kegagalan sungguhan tetap merah (#2355).
 - Gerbang verifikasi path kini jauh lebih cepat pada rentang antar-rilis: vonis pemindai token dimemo per OID blob (blob yang sama tak dipindai ulang di tiap commit), mesin leksikal `cek-token.py` melompat antar aksara khusus alih-alih berjalan aksara demi aksara, dan sapuan riwayat rentang panjang berjalan paralel per potongan commit — vonis dan pesan kegagalan identik (uji diferensial atas seluruh berkas repo + repo sintetis bertoken tanam), job verifikasi run tag yang sebelumnya 36 menit menyusut drastis (#2353).

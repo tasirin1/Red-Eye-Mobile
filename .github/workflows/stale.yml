@@ -13,6 +13,14 @@ permissions:
   issues: read
   pull-requests: write
 
+# pipefail (issue #2356): tanpa ini kegagalan perintah
+# di kiri pipe tertelan kode keluar perintah kanan —
+# insiden Audit-202, gerbang yang gagal sempat lolos
+# karena keluarannya di-pipe ke tail.
+defaults:
+  run:
+    shell: bash -eo pipefail {0}
+
 jobs:
   stale:
     name: Tutup PR tidak aktif
