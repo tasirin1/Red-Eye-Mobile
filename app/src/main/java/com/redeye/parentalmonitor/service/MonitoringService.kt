@@ -11929,6 +11929,11 @@ class MonitoringService : Service() {
     private var knownContactSnapshot: Pair<Set<String>, Set<String>>? = null
     @Volatile
     private var knownContactSnapshotAt = 0L
+    // Cap gagal muat potret (issue #2334): tanpa cache
+    // negatif, izin kontak yang dicabut membuat setiap
+    // penilaian mengulang query penuh yang gagal.
+    @Volatile
+    private var knownContactSnapshotFailAt = 0L
     private var contactObserver: android.database.ContentObserver? = null
     private var packageReceiver: com.redeye.parentalmonitor.receiver.PackageChangeReceiver? = null
 
@@ -11940,6 +11945,7 @@ class MonitoringService : Service() {
         synchronized(knownContactSnapshotLock) {
             knownContactSnapshot = null
             knownContactSnapshotAt = 0L
+            knownContactSnapshotFailAt = 0L
         }
     }
 
@@ -11951,11 +11957,20 @@ class MonitoringService : Service() {
         synchronized(knownContactSnapshotLock) {
             val snap = knownContactSnapshot
             if (snap != null && System.currentTimeMillis() - knownContactSnapshotAt <= 6 * 60 * 60_000L) return snap
+            if (knownContactSnapshotFailAt > 0L && System.currentTimeMillis() - knownContactSnapshotFailAt < 10 * 60_000L) return null
+        }
+        // Query penuh di LUAR kunci (issue #2334): kontak
+        // sangat besar tak lagi menahan kunci yang sama
+        // dengan invalidasi/penilaian lain selama query.
+        run {
             val loaded = try {
                 val full = HashSet<String>()
                 val tail9 = HashSet<String>()
                 val uri = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
-                val c = contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null) ?: return null
+                val c = contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null) ?: run {
+                    knownContactSnapshotFailAt = System.currentTimeMillis()
+                    return null
+                }
                 c.use { cur ->
                     while (cur.moveToNext()) {
                         val d = canonicalPhoneDigits(try { cur.getString(0) ?: "" } catch (_: Exception) { "" })
@@ -11967,10 +11982,14 @@ class MonitoringService : Service() {
                 }
                 full to tail9
             } catch (_: Exception) {
+                knownContactSnapshotFailAt = System.currentTimeMillis()
                 return null
             }
-            knownContactSnapshot = loaded
-            knownContactSnapshotAt = System.currentTimeMillis()
+            synchronized(knownContactSnapshotLock) {
+                knownContactSnapshot = loaded
+                knownContactSnapshotAt = System.currentTimeMillis()
+                knownContactSnapshotFailAt = 0L
+            }
             return loaded
         }
     }
