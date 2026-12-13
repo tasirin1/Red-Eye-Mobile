@@ -52,6 +52,22 @@ class RedactTest {
     }
 
     @Test
+    fun tokenTerbelahBarisPlusIndentasiDitopeng() {
+        // #2329: belahan newline+spasi/tab (log ter-wrap)
+        // dulu lolos utuh.
+        val tok = "123456789:" + "A".repeat(40)
+        val potong = tok.substring(0, 20)
+        val sisa = tok.substring(20)
+        assertEquals("***", Redact.token(potong + "\n " + sisa))
+        assertEquals("***", Redact.token(potong + " \n" + sisa))
+        assertEquals("***", Redact.token(potong + "\t\n\t" + sisa))
+        assertEquals("***", Redact.token(potong + "\r\n " + sisa))
+        assertEquals("***", Redact.token("123456789:\n " + "A".repeat(40)))
+        // Teks jinak berindentasi tak berubah.
+        assertEquals("halo\n dunia biasa", Redact.token("halo\n dunia biasa"))
+    }
+
+    @Test
     fun tokenTerbelahSpasiAtauTabDitopeng() {
         // #2289: token terbelah SATU spasi/tab lolos kedua lintasan
         // #724 (LINE_SPLIT hanya baris-baru, TOKEN_FALLBACK

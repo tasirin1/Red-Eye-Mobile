@@ -11,7 +11,10 @@ object Redact {
     // 11+ digit (stempel epoch milidetik, nomor telepon) sengaja
     // dibiarkan agar log tetap bisa didiagnosis.
     private val CHAT_ID_FALLBACK = Regex("-100[0-9]{9,10}(?![0-9])|(?<![0-9])[0-9]{9,10}(?![0-9])")
-    private val LINE_SPLIT = Regex("(?<=[A-Za-z0-9_:-])\r?\n(?=[A-Za-z0-9_:-])")
+    // Belahan baris-baru + indentasi spasi/tab (issue
+    // #2329): bentuk wajar log ter-wrap; dulu spasi di
+    // salah satu sisi newline membuat token lolos utuh.
+    private val LINE_SPLIT = Regex("(?<=[A-Za-z0-9_:-])[ \t]*\r?\n[ \t]*(?=[A-Za-z0-9_:-])")
     // Token terbelah spasi/tab (issue #2289, #2302, #2306): belahan
     // baris-baru sudah ditutup LINE_SPLIT di atas, tapi belahan
     // spasi/tab lolos kedua lintasan — kepala dan ekor tampil
@@ -182,7 +185,11 @@ object Redact {
         // agar token terbelah kedua dalam string yang sama tidak lolos
         // (issue #724). Teks hanya diubah bila pola token benar-benar cocok.
         val joined = direct.replace(LINE_SPLIT, "")
-        val rejoined = joined.replace(TOKEN_FALLBACK, "***")
+        // Belahan campuran baris+spasi (issue #2329):
+        // sesudah penyatuan baris masih bisa tersisa
+        // belahan spasi, jadi lintasan belah-spasi
+        // dijalankan lagi di sini.
+        val rejoined = samarkanTokenBelahSpasi(joined.replace(TOKEN_FALLBACK, "***"))
         // Audit 2287: diterapkan lagi sesudah penyatuan baris —
         // PIN yang terbelah baris ("PIN 123\n456") baru utuh
         // di sini, jadi lintasan pertama di atas tak melihatnya.
