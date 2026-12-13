@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pendaftaran ulang sensor gerak di `onTrigger` kini di bawah kunci yang sama dengan pembatalannya: listener yang sudah dibatalkan di `onDestroy` tak lagi bisa mendaftar ulang dan bocor menahan service mati (#2370).
+
 - Plafon 16 benang luapan receiver kini benar-benar berpagar termasuk jalur serah terima: benang handoff per penolakan dihapus, tugas luapan menunggu di antrean penguras daemon berplafon 16 — tak ada kerja berat di benang broadcast dan tak ada tugas hilang (`finish()` tetap terpanggil); dikunci uji `BackgroundTest` (#2369).
 
 - Rentetan gagal baca prefs `Liveness` kini direset juga pada DENIED (prefs terbukti terbaca), bukan hanya ALLOWED: kegagalan tak berurutan tak lagi terhitung kumulatif sampai membatalkan rantai liveness; dikunci uji `LivenessTest` (#2368).

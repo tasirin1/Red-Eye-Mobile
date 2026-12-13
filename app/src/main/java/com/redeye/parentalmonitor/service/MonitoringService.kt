@@ -2127,9 +2127,17 @@ class MonitoringService : Service() {
                     override fun onTrigger(event: android.hardware.TriggerEvent?) {
                         gerakTerakhirElapsed = android.os.SystemClock.elapsedRealtime()
                         // Jangan daftar ulang sesudah dibatalkan
-                        // di onDestroy (issue #2312).
-                        if (gerakListener === this) {
-                            try { sm.requestTriggerSensor(this, sensor) } catch (_: Exception) { }
+                        // di onDestroy (issue #2312). Cek +
+                        // daftar ulang di bawah kunci yang sama
+                        // dengan batalSensorGerak (issue #2370):
+                        // cek di luar kunci bisa lolos, pembatalan
+                        // berjalan, lalu listener yang sudah
+                        // dibatalkan mendaftar ulang dan bocor
+                        // melewati onDestroy.
+                        synchronized(gerakDaftarLock) {
+                            if (gerakListener === this) {
+                                try { sm.requestTriggerSensor(this, sensor) } catch (_: Exception) { }
+                            }
                         }
                     }
                 }
