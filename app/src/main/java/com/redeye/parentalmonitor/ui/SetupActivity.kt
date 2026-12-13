@@ -1408,7 +1408,13 @@ class SetupActivity : AppCompatActivity() {
             val accessPin = if (rawAccessPin == STORED_MASK) {
                 try { prefs.accessPin } catch (_: Exception) { "" }
             } else rawAccessPin
-            if (accessPin.isNotEmpty()) {
+            // PIN tersimpan ikut dinilai (issue #2328):
+            // mengosongkan kolom PIN tak boleh membuka
+            // gerbang selama PIN tersimpan masih aktif —
+            // kode pasangan berlaku 24 jam dan bisa
+            // dipakai sesudah PIN dihapus dalam jendela itu.
+            val pinTersimpan = try { prefs.accessPin } catch (_: Exception) { "" }
+            if (accessPin.isNotEmpty() || pinTersimpan.isNotEmpty()) {
                 kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) {
                     Toast.makeText(this@SetupActivity, getString(R.string.setup_pair_link_pin_active), Toast.LENGTH_LONG).show()
                 }

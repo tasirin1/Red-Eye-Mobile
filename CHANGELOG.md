@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Gerbang PIN tautan pasangan kini menilai PIN tersimpan juga: mengosongkan kolom PIN di Setup dulu meloloskan pembuatan tautan pasangan (berlaku 24 jam) walau PIN akses tersimpan masih aktif (#2328).
+
 - Kolom token bot, chat ID, dan PIN akses di Setup kini `android:saveEnabled="false"`: ketikan rahasia tak lagi masuk Bundle saved-state (yang bisa bertahan di snapshot proses dan dipulihkan sesudah rotasi/kematian proses) (#2327).
 
 - Tugas aksesibilitas saat antrean executor penuh tak lagi jalan sebaris di utas pemanggil mendahului ±64 tugas lama: luapan kini menunggu giliran di deque terurut (plafon 256, selebihnya dibuang sesuai rancangan lossy) dan pekerja memindahkannya sesudah tiap tugas — `flush()` saat aksesibilitas dimatikan tak lagi disalip tugas jendela lama yang menghidupkan lagi sesi/alert, dan I/O prefs tak lagi membebani utas utama (#2326).
