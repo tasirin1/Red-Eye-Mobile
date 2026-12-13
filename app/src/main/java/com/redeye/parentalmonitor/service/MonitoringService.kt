@@ -16073,7 +16073,22 @@ class MonitoringService : Service() {
                         clearMediaActive(file)
                     }
                     if (result == null) {
-                        rotateFlushFile(file)
+                        // Timeout ikut anggaran percobaan
+                        // (issue #2320): dulu hanya dirotasi,
+                        // berkas yang selalu timeout diunggah
+                        // ulang penuh tiap flush selamanya.
+                        if (tambahUpayaMedia(file)) {
+                            if (deleteQuietly(file)) {
+                                hapusTujuanMedia(file)
+                                hapusUpayaMedia(file)
+                                bersihkanCatatanUnggah(file)
+                                dropped++
+                                batchProgress = true
+                                progress = true
+                            }
+                        } else {
+                            rotateFlushFile(file)
+                        }
                         continue
                     }
                     if (result == MediaSendOutcome.KEPT) {
@@ -17154,17 +17169,12 @@ class MonitoringService : Service() {
                     } finally {
                         clearMediaActive(file)
                     }
-                    if (photoResult == null) {
-                        // Timeout flush (issue #824): putar ke belakang
-                        // urutan siklus berikut, jangan kelaparkan
-                        // berkas lain.
-                        // Kegagalan rotasi harus terlihat (issue
-                        // #856): setLastModified melaporkan gagal
-                        // lewat false, bukan pengecualian.
-                        rotateFlushFile(file)
-                        continue
-                    }
-                    var photoOutcome = photoResult
+                    // Timeout flush dinilai KEPT agar ikut
+                    // anggaran percobaan (issue #2320): dulu
+                    // hanya dirotasi (issue #824) sehingga
+                    // berkas yang selalu timeout diunggah
+                    // ulang penuh tiap flush selamanya.
+                    var photoOutcome = photoResult ?: MediaSendOutcome.KEPT
                     if (photoOutcome == MediaSendOutcome.KEPT) {
                         // Anggaran percobaan (issue #1748):
                         // berkas yang selalu KEPT akhirnya
@@ -17185,6 +17195,7 @@ class MonitoringService : Service() {
                                 continue
                             }
                         } else {
+                            rotateFlushFile(file)
                             continue
                         }
                     }
