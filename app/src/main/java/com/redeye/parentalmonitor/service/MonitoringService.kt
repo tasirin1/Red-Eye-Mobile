@@ -2436,6 +2436,16 @@ class MonitoringService : Service() {
         if (awaitingOwnerLogin()) return
         if (monitoringJob?.isActive != true || cameraJob?.isActive != true || patrolJob?.isActive != true) {
             startPeriodicLoops()
+        } else {
+            // Loop yang hidup melewati /logout->/login
+            // bisa sedang tidur tergerbang sampai 30 menit
+            // (issue #2351): bangunkan — gen konfigurasi
+            // memotong pauseAwareDelay loop data, restart
+            // kamera/patroli memotong tidur tergerbangnya
+            // (relaunchAfterJoin menjaga tak ada loop dobel).
+            loopConfigGen++
+            try { restartCameraLoop() } catch (_: Exception) { }
+            try { restartPatrolLoop() } catch (_: Exception) { }
         }
         startInitialSync(force = false)
     }

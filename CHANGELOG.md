@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Login kini membangunkan loop pengumpul yang hidup melewati `/logout`: loop data dipotong tidurnya lewat generasi konfigurasi dan loop kamera/patroli direstart terurut — kamera/patroli/data tak lagi tertunda sampai ±30 menit sesudah owner login (#2351).
+
 - Rentetan gagal baca prefs `Liveness` tak lagi direset sebelum `allowedCheck`: jalur `READ_FAILED` kini bisa mencapai ambang pengingat/pembatalan rantai alih-alih berputar selamanya (#2350).
 
 - Migrasi format warisan jeda foto kini dijepit ke maksimum 8 jam: nilai prefs rusak di bawah ambang wall tak lagi menghasilkan jeda puluhan tahun; dikunci uji `PhotoPauseTest` (#2349).
