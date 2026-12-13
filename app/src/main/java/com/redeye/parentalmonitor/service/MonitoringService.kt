@@ -4191,7 +4191,18 @@ class MonitoringService : Service() {
                                         val privateNow = ownerNow && isPrivate
                                         val restoreHandled = privateNow && message != null && handleRestoreIncoming(message, msgChatId)
                                         if (!restoreHandled) {
-                                            val balasAngka = consumePendingInput(rawText, messageDate, ownerNow, chatOk, senderId, isPrivate, msgChatId, adoptionDoneSec)
+                                            val hasilInput = consumePendingInput(rawText, messageDate, ownerNow, chatOk, senderId, isPrivate, msgChatId, adoptionDoneSec)
+                                            val balasAngka = hasilInput.first
+                                            // Jawaban prompt perintah laporan
+                                            // direncanakan, bukan dieksekusi
+                                            // bersarang di fase 1 (issue
+                                            // #2371): fase 2 memilih
+                                            // queryLock untuk QUERY_COMMANDS
+                                            // seperti jalur perintah biasa.
+                                            if (hasilInput.second != null) {
+                                                rencanaInput = hasilInput.second
+                                                rencanaPrivat = isPrivate
+                                            }
                                             if (!balasAngka && command.startsWith("/")) {
                                                 if (!slashVetoed) {
                                                     rencanaInput = aliasInput ?: if (arg.isEmpty()) command else "$command $arg"
@@ -5246,10 +5257,10 @@ class MonitoringService : Service() {
         sendToTelegram(textInputPrompt(teks), menuScreen(layar).markup)
     }
 
-    private suspend fun consumePendingInput(text: String, sentAtSec: Long, ownerOk: Boolean, chatOk: Boolean, senderId: String, privateChat: Boolean, chatKey: String, adoptionDoneSec: Long = 0L): Boolean {
-        if (!ownerOk) return false
+    private suspend fun consumePendingInput(text: String, sentAtSec: Long, ownerOk: Boolean, chatOk: Boolean, senderId: String, privateChat: Boolean, chatKey: String, adoptionDoneSec: Long = 0L): Pair<Boolean, String?> {
+        if (!ownerOk) return false to null
         val bersih = text.trim()
-        if (bersih.isEmpty()) return false
+        if (bersih.isEmpty()) return false to null
         var promptExpired = false
         val pending = synchronized(inputLock) {
             val current = pendingInputCommand
@@ -5268,9 +5279,9 @@ class MonitoringService : Service() {
         }
         if (promptExpired) {
             sendToTelegram("\u231B\uFE0F Prompt sudah kedaluwarsa \u2014 tekan tombolnya lagi atau ketik perintah lengkapnya.")
-            return false
+            return false to null
         }
-        if (pending.isEmpty()) return false
+        if (pending.isEmpty()) return false to null
         if (bersih.startsWith("/")) {
             synchronized(inputLock) {
                 if (pendingInputCommand == pending) {
@@ -5279,7 +5290,7 @@ class MonitoringService : Service() {
                     clearPendingPromptMarker()
                 }
             }
-            return false
+            return false to null
         }
         val firmIntent = try {
             val parsedFirm = IntentParser.parse(bersih)
@@ -5306,14 +5317,14 @@ class MonitoringService : Service() {
                     clearPendingPromptMarker()
                 }
             }
-            return false
+            return false to null
         }
         val mintaHelp = bersih.equals("help", ignoreCase = true) || bersih.equals("bantuan", ignoreCase = true) || bersih == "?" || bersih.equals("cara", ignoreCase = true)
         val angka = numberInputFor(pending)
         if (angka != null) {
             if (mintaHelp) {
                 sendToTelegram(numberInputHelp(angka))
-                return true
+                return true to null
             }
             val nilai = com.redeye.parentalmonitor.utils.NumberReply.parse(bersih)
             if (nilai == null) {
@@ -5324,7 +5335,7 @@ class MonitoringService : Service() {
                     }
                 }
                 sendToTelegram("Kirim angkanya saja, contoh <code>" + numberInputExample(angka) + "</code>.\nBalas <code>help</code> untuk keterangan.", mainMenu())
-                return true
+                return true to null
             }
             if (!com.redeye.parentalmonitor.utils.NumberReply.inRange(nilai, angka.range)) {
                 synchronized(inputLock) {
@@ -5334,7 +5345,7 @@ class MonitoringService : Service() {
                     }
                 }
                 sendToTelegram("Angka " + nilai + " di luar jangkauan (" + angka.range + " " + angka.unit + "). Kirim lagi, contoh <code>" + numberInputExample(angka) + "</code>.", mainMenu())
-                return true
+                return true to null
             }
             val taken = synchronized(inputLock) {
                 if (pendingInputCommand != pending) {
@@ -5346,9 +5357,11 @@ class MonitoringService : Service() {
                     true
                 }
             }
-            if (!taken) return false
-            handleTelegramCommand(angka.command + " " + nilai, sentAtSec, ownerOk, chatOk, senderId, privateChat, adoptionDoneSec)
-            return true
+            if (!taken) return false to null
+            // Direncanakan ke fase 2 pemanggil (issue
+            // #2371), bukan dieksekusi bersarang di kunci
+            // fase 1.
+            return true to (angka.command + " " + nilai)
         }
         val teks = textInputFor(pending)
         if (teks == null) {
@@ -5359,11 +5372,11 @@ class MonitoringService : Service() {
                     clearPendingPromptMarker()
                 }
             }
-            return false
+            return false to null
         }
         if (mintaHelp) {
             sendToTelegram(textInputHelp(teks))
-            return true
+            return true to null
         }
         val taken = synchronized(inputLock) {
             if (pendingInputCommand != pending) {
@@ -5375,9 +5388,8 @@ class MonitoringService : Service() {
                 true
             }
         }
-        if (!taken) return false
-        handleTelegramCommand(teks.command + " " + bersih, sentAtSec, ownerOk, chatOk, senderId, privateChat, adoptionDoneSec)
-        return true
+        if (!taken) return false to null
+        return true to (teks.command + " " + bersih)
     }
 
     // Jendela pemberitahuan kedaluwarsa (issue #1617):
