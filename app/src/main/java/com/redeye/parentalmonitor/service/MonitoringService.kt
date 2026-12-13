@@ -4690,6 +4690,8 @@ class MonitoringService : Service() {
             val url = "https://api.telegram.org/bot${token}/answerCallbackQuery"
             val acResp = TelegramClient.api.answerCallbackQuery(url, mapOf("callback_query_id" to callbackId))
             if (!acResp.isSuccessful) NetworkUtils.tutupBadanError(acResp)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
         }
     }
@@ -4725,6 +4727,8 @@ class MonitoringService : Service() {
                 )
             )
             if (!delResp.isSuccessful) NetworkUtils.tutupBadanError(delResp)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
         }
     }
@@ -6555,6 +6559,8 @@ class MonitoringService : Service() {
             // padahal tertinggal, tanpa peringatan.
             delMsgResp.isSuccessful && delMsgResp.body()?.ok == true &&
                 TelegramSendPolicy.hasTrueResult(delMsgResp.body()?.result)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (_: Exception) {
             false
         }

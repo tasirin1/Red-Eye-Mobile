@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `CancellationException` tak lagi ditelan `answerCallback`, `clearChatCommands`, dan `deleteIncomingMessage`: pembatalan coroutine kini merambat sebagaimana mestinya, bukan tertutup `catch (Exception)` umum (#2331).
+
 - Anggaran gagal `/login` dan pairing in-memory kini ikut menua seperti pemulihan persistennya: hitungan per-pengirim/global yang cap dinding terakhirnya melewati jendela kunci direset sebelum ditambah, sehingga salah ketik PIN tersebar lama tak lagi terakumulasi seumur proses menjadi kunci 15 menit (#2330).
 
 - Keputusan gerbang kredensial `PreferencesManager` (gerbang volatile `saveRestoreConfirmed` #2291, rencana reset turunan + pengosongan username bot #2305 di `putCredentialState`) diekstrak ke fungsi murni `utils/CredentialGates` dan dikunci `CredentialGatesTest`, mengikuti pola `RestoreRules`/`UpgradeMerge` tanpa Robolectric — regresi gerbang kini tertangkap CI; nol perubahan perilaku (#2311).
