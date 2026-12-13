@@ -800,7 +800,14 @@ class MonitoringService : Service() {
                                 }
                             }
                             if (!terklaim) return@launch
-                            val sisa = tenggat - System.currentTimeMillis()
+                            // Plafon sisa jendela (issue #2314):
+                            // tenggat jam dinding yang jamnya
+                            // dimundurkan sesudah catatan disimpan
+                            // membuat sisa berjam-jam/berhari-hari
+                            // dan restore tak pernah diterapkan —
+                            // jendela batal memang hanya 60 detik.
+                            val sisa = (tenggat - System.currentTimeMillis())
+                                .coerceAtMost(RESTORE_CANCEL_WINDOW_MS)
                             if (sisa > 0L) delay(sisa)
                             val dataPulih = com.redeye.parentalmonitor.utils.SettingsBackup.BackupData(
                                 obj.getString("token"), obj.getString("chat"),
