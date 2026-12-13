@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Pelacakan login kini per pengirim (peta terbatas 32, entri selesai dibersihkan): `/start` pihak ketiga dalam batch yang sama tak lagi menimpa pelacakan login owner dan membuang perintah pengikutnya (#2373).
+
 - Dedup relauncher loop kini mencatat job lama yang benar-benar ditunggu (diteruskan eksplisit), bukan field saat ini yang bisa sudah diganti job baru — permintaan restart berikutnya tak lagi tertelan dedup (#2372).
 
 - Jawaban prompt input perintah laporan (`/contacts`, `/history`, `/screentime`) kini direncanakan ke fase 2 dan berjalan di `queryLock` seperti perintah biasa, bukan dieksekusi bersarang menahan `commandLock` (#2371).

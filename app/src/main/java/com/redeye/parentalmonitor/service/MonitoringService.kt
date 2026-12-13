@@ -129,8 +129,13 @@ class MonitoringService : Service() {
     private val queryLock = kotlinx.coroutines.sync.Mutex()
     private val loginLock = kotlinx.coroutines.sync.Mutex()
     private val locationFetchMutex = kotlinx.coroutines.sync.Mutex()
-    private var lastLoginJob: kotlinx.coroutines.Job? = null
-    private var lastLoginSender: String = ""
+    // Pelacakan login per pengirim (issue #2373): slot
+    // tunggal lama ditimpa /login atau /start pengirim
+    // lain dalam batch yang sama, sehingga perintah
+    // pengikut login owner dibuang petunjuk belum login.
+    // Peta dibatasi: entri selesai dibersihkan tiap
+    // penyisipan dan ukuran dipangkas ke 32 tertua.
+    private val loginJobPerPengirim = java.util.Collections.synchronizedMap(java.util.LinkedHashMap<String, kotlinx.coroutines.Job>())
     private val adoptionGateLock = Any()
     private val adoptionWaiters = java.util.TreeSet<Pair<Long, String>>(compareBy { it.first })
     private val cameraBusy = AtomicBoolean(false)
@@ -3870,8 +3875,7 @@ class MonitoringService : Service() {
                     if (loginOnly) {
                         val accessPin = try { preferencesManager.accessPin } catch (_: Exception) { "" }
                         offsetDeferred = true
-                        lastLoginSender = senderId
-                        lastLoginJob = dispatchTracked(update.updateId, responseGeneration, "Login dispatch error") {
+                        val loginJobBaru = dispatchTracked(update.updateId, responseGeneration, "Login dispatch error") {
                             // Login diserialkan antar-login saja
                             // (issue #943): kunci perintah & kontrol
                             // tidak lagi dipegang selama rangkaian
@@ -3886,6 +3890,14 @@ class MonitoringService : Service() {
                             // dalam urutan keputusan handler.
                             for (kirim in kirimanLogin) {
                                 try { kirim() } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { }
+                            }
+                        }
+                        synchronized(loginJobPerPengirim) {
+                            loginJobPerPengirim.entries.removeAll { it.value.isCompleted }
+                            if (senderId.isNotEmpty()) loginJobPerPengirim[senderId] = loginJobBaru
+                            while (loginJobPerPengirim.size > 32) {
+                                val tertua = loginJobPerPengirim.keys.firstOrNull() ?: break
+                                loginJobPerPengirim.remove(tertua)
                             }
                         }
                         continue
@@ -3905,9 +3917,8 @@ class MonitoringService : Service() {
                             continue
                         }
                     }
-                    val loginJobSnapshot = lastLoginJob
-                    val followsLogin = senderId.isNotEmpty() && senderId == lastLoginSender &&
-                        loginJobSnapshot != null && !loginJobSnapshot.isCompleted
+                    val loginJobSnapshot = if (senderId.isEmpty()) null else synchronized(loginJobPerPengirim) { loginJobPerPengirim[senderId] }
+                    val followsLogin = loginJobSnapshot != null && !loginJobSnapshot.isCompleted
                     if (!followsLogin && awaitingOwnerLogin() && command.startsWith("/") && command != "/login" && command != "/start") {
                         val hintTarget = senderId.ifEmpty { msgChatId }
                         val hintNow = android.os.SystemClock.elapsedRealtime()
