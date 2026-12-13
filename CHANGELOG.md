@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.727] - 2026-12-13
+
 ### Changed
 
 - Semua workflow kini berjalan dengan `pipefail`: kegagalan perintah di kiri pipe tak lagi tertelan kode keluar perintah kanan (kelas insiden gerbang lolos Audit-202 mati permanen) (#2356).
