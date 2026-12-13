@@ -351,7 +351,14 @@ class SendMessageWorker(
         // pendaftaran — anggaran retry hangus 2x).
         val (authOrRateResult, alreadyRegistered) = handleAuthOrRate(authCode, rateLimitedSecs, failedIds, queueCleared, runToken, runChatId)
         val credsSameNow = credsSame(runToken, runChatId)
-        if (sentIds.isNotEmpty() && credsSameNow) {
+        // Penanda auth hanya dihapus bila run ini tak
+        // mengalami penolakan auth (issue #2322): pesan
+        // awal terkirim lalu token dicabut di tengah run
+        // membuat handleAuthOrRate baru saja memasang
+        // penanda — menghapusnya di sini mematikan
+        // gerbang auth dan worker membakar run tiap
+        // pesan baru.
+        if (sentIds.isNotEmpty() && credsSameNow && authCode == 0) {
             preferencesManager.setCredentialErrorIfCredentialsMatch(runToken, runChatId, "", 0L)
         }
         val pausedAtTail = try { preferencesManager.monitoringPaused } catch (_: Exception) { false }
