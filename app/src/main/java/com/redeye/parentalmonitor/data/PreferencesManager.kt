@@ -3582,7 +3582,15 @@ class PreferencesManager(context: Context) {
                 // naik dari MonitoringService — pemanggil jalur
                 // ini (layanan, worker, CrashReporter) tak
                 // menjangkaunya.
+                // Penanda error kredensial ikut dibersihkan
+                // dalam commit yang sama (issue #2385, pola
+                // adoptOwnerChatSync): mati proses antar
+                // commit pemanggil dulu menyisakan blokir
+                // auth menempel chat migrasi yang sehat.
                 val editor = sharedPreferences.edit().putString(KEY_CHAT_ID, newChatId)
+                    .putString(KEY_CRED_ERROR, "")
+                    .putLong(KEY_CRED_ERROR_AT, 0L)
+                    .putLong(KEY_CRED_ERROR_ELAPSED, 0L)
                     .putString(KEY_RESTORE_CONFIRMED_JSON, "")
                     .putLong(KEY_RESTORE_CONFIRMED_DEADLINE, 0L)
                 if (newChatId != chatId) bumpCredentialGeneration(editor)
