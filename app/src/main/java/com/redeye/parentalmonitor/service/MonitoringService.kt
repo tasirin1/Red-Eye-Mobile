@@ -2971,7 +2971,14 @@ class MonitoringService : Service() {
         } catch (_: Exception) {
         }
         if (!AccessPin.verify(accessPin, arg)) {
-            val fails = try { (loginFails[senderId] ?: 0) + 1 } catch (_: Exception) { 1 }
+            // Hitungan in-memory ikut menua (issue #2330):
+            // pemulihan persisten membuang entri melewati
+            // jendela kunci, tetapi hitungan hidup tak
+            // pernah kedaluwarsa — salah ketik tersebar
+            // lama terakumulasi seumur proses.
+            val capTerakhir = try { loginFailsWallAt[senderId] ?: 0L } catch (_: Exception) { 0L }
+            val basi = capTerakhir > 0L && System.currentTimeMillis() - capTerakhir >= LOGIN_LOCK_MS
+            val fails = try { (if (basi) 0 else loginFails[senderId] ?: 0) + 1 } catch (_: Exception) { 1 }
             try {
                 if (loginFails.size > 200) {
                     // Eviki selektif (issue #995): hitungan
@@ -2999,6 +3006,12 @@ class MonitoringService : Service() {
                 loginFails[senderId] = fails
                 loginFailsWallAt[senderId] = System.currentTimeMillis()
             } catch (_: Exception) {
+            }
+            // Anggaran global ikut menua berdasar cap
+            // dinding terakhir (issue #2330).
+            val capGlobal = loginGlobalLastWall.get()
+            if (capGlobal > 0L && System.currentTimeMillis() - capGlobal >= LOGIN_LOCK_MS) {
+                loginGlobalFails.set(0)
             }
             val globalFails = loginGlobalFails.incrementAndGet()
             loginGlobalLastWall.set(System.currentTimeMillis())
@@ -3947,6 +3960,12 @@ class MonitoringService : Service() {
                                 } else {
                                     if (startChat == responseChat && pairCode.isNotEmpty()) {
                                         try {
+                                            // Anggaran pairing ikut menua
+                                            // (issue #2330).
+                                            val capPair = pairGlobalLastWall.get()
+                                            if (capPair > 0L && System.currentTimeMillis() - capPair >= PAIR_LOCK_MS) {
+                                                pairGlobalFails.set(0)
+                                            }
                                             val gagalPair = pairGlobalFails.incrementAndGet()
                                             pairGlobalLastWall.set(System.currentTimeMillis())
                                             persistPairBudget()

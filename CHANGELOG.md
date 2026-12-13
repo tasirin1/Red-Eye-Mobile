@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Anggaran gagal `/login` dan pairing in-memory kini ikut menua seperti pemulihan persistennya: hitungan per-pengirim/global yang cap dinding terakhirnya melewati jendela kunci direset sebelum ditambah, sehingga salah ketik PIN tersebar lama tak lagi terakumulasi seumur proses menjadi kunci 15 menit (#2330).
+
 - Keputusan gerbang kredensial `PreferencesManager` (gerbang volatile `saveRestoreConfirmed` #2291, rencana reset turunan + pengosongan username bot #2305 di `putCredentialState`) diekstrak ke fungsi murni `utils/CredentialGates` dan dikunci `CredentialGatesTest`, mengikuti pola `RestoreRules`/`UpgradeMerge` tanpa Robolectric — regresi gerbang kini tertangkap CI; nol perubahan perilaku (#2311).
 
 - Token terbelah baris-baru plus indentasi spasi/tab (bentuk wajar log ter-wrap) kini ditopeng `Redact`: `LINE_SPLIT` mengenal spasi/tab di kedua sisi newline dan lintasan belah-spasi dijalankan lagi sesudah penyatuan baris untuk belahan campuran; dikunci uji `RedactTest` baru (#2329).
