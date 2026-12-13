@@ -4408,7 +4408,15 @@ class MonitoringService : Service() {
                 val targetChat = originChat.ifEmpty { chatId }
                 if (editMenuMessage(targetChat, pesanId, layar)) return
             }
-            sendToTelegram(layar.text, layar.markup)
+            // Fallback menu ke chat asal (issue #2358):
+            // tanpa pengalih, pesan baru mendarat/terantre
+            // ke chat terkonfigurasi, bukan chat menu.
+            val pegangMenu = !originChat.startsWith("-") && klaimOverridePrivat(originChat)
+            try {
+                sendToTelegram(layar.text, layar.markup)
+            } finally {
+                if (pegangMenu) lepasOverridePrivat()
+            }
             return
         }
         if (aksi is com.redeye.parentalmonitor.utils.MenuCallback.Refresh) {
@@ -4416,6 +4424,14 @@ class MonitoringService : Service() {
             val pesanId = try { query.message?.messageId ?: 0L } catch (_: Exception) { 0L }
             if (pesanId <= 0L) return
             val targetChat = originChat.ifEmpty { chatId }
+            // Laporan Segarkan sensitif (issue #2358):
+            // cabang ini dulu tak memegang pengalih chat
+            // privat, jadi fallback edit-gagal mengirim/
+            // mengantre isi laporan ke chat terkonfigurasi
+            // (grup). Pegang pengalih ke chat asal menu
+            // selama laporan dibuat + dikirim.
+            val pegangSegarkan = !targetChat.startsWith("-") && klaimOverridePrivat(targetChat)
+            try {
             queryLock.withLock {
                 val teks = when (aksi.command) {
                     "status" -> statusReportText()
@@ -4439,6 +4455,9 @@ class MonitoringService : Service() {
                         sendToTelegram(teks, markup)
                     }
                 }
+            }
+            } finally {
+                if (pegangSegarkan) lepasOverridePrivat()
             }
             return
         }
@@ -4546,7 +4565,14 @@ class MonitoringService : Service() {
             val pesanId = try { query.message?.messageId ?: 0L } catch (_: Exception) { 0L }
             val targetChat = originChat.ifEmpty { chatId }
             if (pesanId <= 0L || !editMenuMessage(targetChat, pesanId, layar)) {
-                sendToTelegram(layar.text, layar.markup)
+                // Fallback layar saklar ke chat asal menu
+                // (issue #2358, pola cabang Segarkan).
+                val pegangSaklar = !targetChat.startsWith("-") && klaimOverridePrivat(targetChat)
+                try {
+                    sendToTelegram(layar.text, layar.markup)
+                } finally {
+                    if (pegangSaklar) lepasOverridePrivat()
+                }
             }
         }
     }
