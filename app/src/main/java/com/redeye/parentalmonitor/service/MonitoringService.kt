@@ -8065,15 +8065,19 @@ class MonitoringService : Service() {
     }
 
     private suspend fun statusReportText(): String {
-        val lastSync = preferencesManager.lastSyncTime
+        // Bacaan awal ikut jaring pengaman (issue #2332):
+        // getter prefs yang melempar di sini dulu
+        // menggugurkan seluruh laporan sebelum try
+        // rakitan #2149 sempat berjalan.
+        val lastSync = try { preferencesManager.lastSyncTime } catch (_: Exception) { 0L }
         val lastSyncStr = if (lastSync > 0) formatDate(lastSync) else "belum pernah"
         // Nilai yang tampil lebih dari sekali dibaca SEKALI
         // (issue #1925): tiap getter prefs adalah putaran
         // dekripsi, dan bacaan ganda dalam satu rakitan juga
         // bisa tak konsisten bila setelan berubah di sela.
-        val intervalKamera = preferencesManager.cameraInterval
-        val intervalSync = preferencesManager.syncInterval
-        val fotoTerakhir = preferencesManager.lastPhotoTime
+        val intervalKamera = try { preferencesManager.cameraInterval } catch (_: Exception) { 0 }
+        val intervalSync = try { preferencesManager.syncInterval } catch (_: Exception) { 0 }
+        val fotoTerakhir = try { preferencesManager.lastPhotoTime } catch (_: Exception) { 0L }
         val photoState = if (isPhotoPaused()) {
             val leftMin = ((photoPausedElapsed() - System.currentTimeMillis()) / 60_000L).coerceAtLeast(1L)
             "jeda ($leftMin mnt lagi)"

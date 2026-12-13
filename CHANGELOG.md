@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Bacaan prefs awal `statusReportText` kini berpenjaga: getter yang melempar tak lagi menggugurkan seluruh laporan status sebelum jaring pengaman rakitan berjalan (#2332).
+
 - `CancellationException` tak lagi ditelan `answerCallback`, `clearChatCommands`, dan `deleteIncomingMessage`: pembatalan coroutine kini merambat sebagaimana mestinya, bukan tertutup `catch (Exception)` umum (#2331).
 
 - Anggaran gagal `/login` dan pairing in-memory kini ikut menua seperti pemulihan persistennya: hitungan per-pengirim/global yang cap dinding terakhirnya melewati jendela kunci direset sebelum ditambah, sehingga salah ketik PIN tersebar lama tak lagi terakumulasi seumur proses menjadi kunci 15 menit (#2330).
