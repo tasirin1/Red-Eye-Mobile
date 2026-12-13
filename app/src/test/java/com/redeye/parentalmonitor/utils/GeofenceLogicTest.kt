@@ -7,6 +7,16 @@ import org.junit.Test
 
 class GeofenceLogicTest {
     @Test
+    fun distNaNTidakMengubahPenilaianPagar() {
+        // Issue #2377.
+        assertTrue(GeofenceLogic.insideWithHysteresis(1, Float.NaN, 100))
+        assertFalse(GeofenceLogic.insideWithHysteresis(2, Float.NaN, 100))
+        assertFalse(GeofenceLogic.insideWithHysteresis(0, Float.POSITIVE_INFINITY, 100))
+        assertFalse(GeofenceLogic.judgedOutside(Float.NaN, 100, 10f))
+        assertFalse(GeofenceLogic.jemputHit(100, Float.NaN, 10f))
+    }
+
+    @Test
     fun transitionAdoptionRequiresAccuracyWithinRadius() {
         assertEquals(GeofenceLogic.Transition(null, false), GeofenceLogic.transition(0, true, 10_000f, 200))
         // #748: akurasi <= 0 (tak diketahui, termasuk 0.0f dari fix tanpa

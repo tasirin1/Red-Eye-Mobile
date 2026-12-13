@@ -10705,7 +10705,10 @@ class MonitoringService : Service() {
         // Akurasi 0 = tak diketahui, bukan sempurna (issue #921,
         // konvensi GeofenceLogic): fix seperti itu tak boleh
         // lolos gerbang mana pun.
-        if (fix.accuracy <= 0f || fix.accuracy > 80f) {
+        // NaN lolos kedua perbandingan (issue #2377):
+        // perbandingan apa pun dengan NaN false, jadi
+        // akurasi/kecepatan NaN wajib ditolak eksplisit.
+        if (!fix.accuracy.isFinite() || fix.accuracy <= 0f || fix.accuracy > 80f) {
             vehicleFastSamples = 0
             return
         }
@@ -10720,7 +10723,7 @@ class MonitoringService : Service() {
                 }
             }
         }
-        if (speed < VEHICLE_MIN_SPEED_MPS || speed > VEHICLE_MAX_SPEED_MPS) {
+        if (!speed.isFinite() || speed < VEHICLE_MIN_SPEED_MPS || speed > VEHICLE_MAX_SPEED_MPS) {
             vehicleFastSamples = 0
             return
         }
@@ -11499,7 +11502,9 @@ class MonitoringService : Service() {
                 val (laE6, loE6, rad) = cfg
                 if (!GeofenceLogic.configured(laE6, loE6, rad)) continue
                 val dist = ReportFormat.distanceMeters(laE6 / 1_000_000.0, loE6 / 1_000_000.0, lat, lon)
-                if (dist < 0f) continue
+                // dist NaN dinilai di luar area (issue
+                // #2377): lewati pagar ini sepenuhnya.
+                if (!dist.isFinite() || dist < 0f) continue
                 // Jemput hanya dari fix segar (issue #794): fix cache
                 // basi sampai 30 menit dari jalur fallback tak boleh
                 // memicu "siap dijemput" — anak bisa sudah jauh.

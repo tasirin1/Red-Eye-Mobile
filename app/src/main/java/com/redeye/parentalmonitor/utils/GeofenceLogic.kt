@@ -48,6 +48,11 @@ object GeofenceLogic {
     }
 
     fun insideWithHysteresis(state: Int, distM: Float, radiusM: Int): Boolean {
+        // dist NaN/tak hingga tak mengubah penilaian
+        // (issue #2377): perbandingan NaN selalu false,
+        // yang dulu terbaca "di luar" dan memicu transisi
+        // keluar area.
+        if (!distM.isFinite()) return state == 1
         val exitMargin = maxOf(30f, radiusM * 0.15f)
         return if (state == 1) distM <= radiusM + exitMargin else distM <= radiusM
     }

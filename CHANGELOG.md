@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Fix kecepatan/akurasi NaN kini ditolak eksplisit gerbang kendaraan (perbandingan NaN selalu false dulu meloloskannya) dan jarak NaN tak lagi dinilai di luar area pagar; dikunci uji `GeofenceLogicTest` (#2377).
+
 - Cache kontak kini ber-epoch invalidasi: muatan potret/per-nomor yang berjalan saat kontak berubah tak lagi menulis hasil pra-perubahan bercap segar (stale sampai 6 jam) — penilaian berikut memuat ulang (#2376).
 
 - Pencarian kontak 7–8 digit kini cocok lewat ekor nomor persis (jalur pencarian saja, label kontak-dikenal tetap ketat): `/contacts <7 digit terakhir>` tak lagi selalu kosong; dikunci uji `PhoneNumbersTest` (#2375).
