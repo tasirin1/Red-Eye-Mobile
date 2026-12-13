@@ -303,6 +303,13 @@ class MonitoringService : Service() {
     // tulis commandJob wajib atomik agar dua pemanggil
     // bersamaan tak sama-sama start() job LAZY berbeda.
     private val commandJobLock = Any()
+    // Kunci starter loop pengumpul (issue #2360): cek
+    // isActive lalu assign monitoring/camera/patrolJob
+    // wajib atomik seperti commandJobLock #2145 — dua
+    // pemanggil bersamaan dulu sama-sama membuat loop
+    // dan yang kalah assign tetap menjalankan putaran
+    // pertamanya penuh (laporan ganda).
+    private val loopStartLock = Any()
     @Volatile
     private var initialSyncJob: Job? = null
     @Volatile
@@ -1760,7 +1767,7 @@ class MonitoringService : Service() {
         // utuh bila SATU loop hilang, dan loop lama yang
         // masih hidup dulu tetap jalan bersama duplikatnya
         // sampai puncak iterasi berikutnya.
-        val monitoring = if (monitoringJob?.isActive == true) null else serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        val monitoring = synchronized(loopStartLock) { if (monitoringJob?.isActive == true) null else serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             while (isActive && (monitoringJob == null || monitoringJob === self)) {
                 try {
@@ -1821,10 +1828,8 @@ class MonitoringService : Service() {
                 }
             }
         }
-        if (monitoring != null) {
-            monitoringJob = monitoring
-            monitoring.start()
-        }
+        .also { monitoringJob = it } }
+        monitoring?.start()
         daftarSensorGerak()
         startCameraLoop()
         startPatrolLoop()
@@ -1895,8 +1900,9 @@ class MonitoringService : Service() {
     }
 
     private fun startCameraLoop() {
-        if (cameraJob?.isActive == true) return
-        val camera = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        val camera = synchronized(loopStartLock) {
+            if (cameraJob?.isActive == true) return
+            serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             var resumeLiftGagal = 0
             while (isActive && (cameraJob == null || cameraJob === self)) {
@@ -2007,7 +2013,8 @@ class MonitoringService : Service() {
                 }
             }
         }
-        cameraJob = camera
+            .also { cameraJob = it }
+        }
         camera.start()
     }
 
@@ -2020,8 +2027,9 @@ class MonitoringService : Service() {
     }
 
     private fun startPatrolLoop() {
-        if (patrolJob?.isActive == true) return
-        val patrol = serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
+        val patrol = synchronized(loopStartLock) {
+            if (patrolJob?.isActive == true) return
+            serviceScope.launch(start = kotlinx.coroutines.CoroutineStart.LAZY) {
             val self = coroutineContext[Job]
             var firstRound = true
             while (isActive && (patrolJob == null || patrolJob === self)) {
@@ -2086,7 +2094,8 @@ class MonitoringService : Service() {
                 }
             }
         }
-        patrolJob = patrol
+            .also { patrolJob = it }
+        }
         patrol.start()
     }
 

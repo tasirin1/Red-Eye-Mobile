@@ -2,11 +2,13 @@
 
 ### Fixed
 
-- Deadlock urutan kunci \`PreferencesManager\` ditutup: \`resetEncryptedStorage\` kini mengambil \`upgradeLock\` sebelum monitor companion — urutan yang sama dengan jalur upgrade — sehingga reset dari Setup dan upgrade dari worker/layanan tak lagi bisa saling membekukan permanen (#2359).
+- Starter loop pengumpul (data, kamera, patroli) kini cek-lalu-assign atomik di bawah satu kunci: dua pemanggil bersamaan tak lagi sama-sama menjalankan putaran pertama (laporan patroli/pemeriksaan terjadwal ganda) (#2360).
+
+- Deadlock urutan kunci `PreferencesManager` ditutup: `resetEncryptedStorage` kini mengambil `upgradeLock` sebelum monitor companion — urutan yang sama dengan jalur upgrade — sehingga reset dari Setup dan upgrade dari worker/layanan tak lagi bisa saling membekukan permanen (#2359).
 
 - Fallback tombol Segarkan (dan fallback menu/saklar) kini memegang pengalih chat privat ke chat asal menu: edit yang gagal tak lagi mengirim/mengantre laporan sensitif (lokasi, SMS/panggilan terakhir, jejak) ke chat terkonfigurasi (grup) (#2358).
 
-- Balasan \`/sms\`, \`/smsconfirm\`, \`/watchnumber\`, \`/home\`, \`/school\`, \`/watch\`, \`/restore\` (termasuk progres dokumen/PIN restore), \`/appwatch\`, \`/appalert\`, dan \`/curfew\` kini ikut pengalih chat privat: isi SMS, nomor pantau, koordinat geofence, kata pantau, dan progres restore tak lagi terkirim/terantre ke chat terkonfigurasi (grup) saat owner bertanya dari chat privat (#2357).
+- Balasan `/sms`, `/smsconfirm`, `/watchnumber`, `/home`, `/school`, `/watch`, `/restore` (termasuk progres dokumen/PIN restore), `/appwatch`, `/appalert`, dan `/curfew` kini ikut pengalih chat privat: isi SMS, nomor pantau, koordinat geofence, kata pantau, dan progres restore tak lagi terkirim/terantre ke chat terkonfigurasi (grup) saat owner bertanya dari chat privat (#2357).
 
 ## [1.6.727] - 2026-12-13
 
@@ -7916,7 +7918,7 @@
 - `CameraService` metering fallback 5s ke 3s, timeout capture 45s ke 30s, watchdog 50s ke 35s untuk menekan duty-cycle kamera.
 - `sendFitted()`/`safeCut()` tidak lagi memotong di dalam tag `<...>` sehingga pesan HTML tidak rusak dan berujung 400 lalu drop.
 - `flushPendingPhotos()`/`flushPendingAudio()` lanjut ke file berikut saat file terhapus (terkirim/400), hanya berhenti saat file masih ada (gagal transient), menghilangkan head-of-line blocking.
-- `getSmsForNumber()`/`getCallsForNumber()` escape wildcard `LIKE` (`\\`, `%`, `_`) dengan `ESCAPE '\\'` sehingga `/sms` tidak cocok ke nomor salah.
+- `getSmsForNumber()`/`getCallsForNumber()` escape wildcard `LIKE` (`\`, `%`, `_`) dengan `ESCAPE '\\'` sehingga `/sms` tidak cocok ke nomor salah.
 - `TimeFmt` memakai locale fresh per panggilan sehingga ganti bahasa sistem langsung tercermin.
 
 - `prunePhotoCache()` dan `pruneAudioCache()` kini menghapus file terlama dan menyimpan terbaru (`dropLast`), sebelumnya terbalik sehingga backlog foto/audio macet pada 10 file tertua.
@@ -8038,7 +8040,7 @@
 - Throttle notif kamera/upload memakai wall-clock (`currentTimeMillis`) dengan cek `last > 0`, menggantikan `elapsedRealtime` + rentang ajaib yang mati lewat ~11,5 hari uptime dan basi setelah reboot.
 - `SendMessageWorker` tak lagi mengabaikan pesan yang masuk saat worker jalan: retry bila antrean masih berisi dan ada progres (atau attempt < 3); `retry_after` Telegram dihormati (tunggu maks. 60 dtk) sebelum retry.
 - `/history` memakai suffix-match digit dengan guard kosong, bukan substring mentah.
-- `searchContacts` escape wildcard LIKE (`%`, `_`, `\`) dengan klausa `ESCAPE`.
+- `searchContacts` escape wildcard LIKE (`%`, `_`, ``) dengan klausa `ESCAPE`.
 - `NotificationForwarderService` ikut mensyaratkan `userConsentedMonitoring`.
 - `CrashReporter.flushPending` memanggil `refreshInstance` agar crash pasca-reboot tetap terkirim.
 - `startMonitoring` lewati restart loop yang masih hidup (unlock berulang tak lagi mengacak polling/kamera).
