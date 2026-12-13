@@ -756,7 +756,7 @@ class NotificationForwarderService : NotificationListenerService() {
         val title = nf.title
         val text = nf.text
         if (title.isEmpty() && text.isEmpty()) return
-        val appLabel = synchronized(appLabelCache) { appLabelCache[pkg] } ?: try {
+        val labelApp = synchronized(appLabelCache) { appLabelCache[pkg] } ?: try {
             val info = packageManager.getApplicationInfo(pkg, 0)
             "${packageManager.getApplicationLabel(info)}".also { label ->
                 synchronized(appLabelCache) { appLabelCache[pkg] = label }
@@ -767,11 +767,12 @@ class NotificationForwarderService : NotificationListenerService() {
         if (!cfgForward || !cfgConfigured) {
             // Gerbang pra-login sama seperti emitPost
             // (issue #2325).
-            if (!awaitingOwnerLogin()) record(appLabel, title, text)
+            if (awaitingOwnerLogin()) return
+            record(labelApp, title, text)
             return
         }
         val now = android.os.SystemClock.elapsedRealtime()
-        emitPost(pkg, groupKey, appLabel, title, text, now, trackGroup = !isSummary && groupKey.isNotEmpty(), rawTitle = nf.rawTitle, rawBody = nf.rawBody, sbnKey = sbnKey, sbnPostTime = sbnPostTime, isSummary = isSummary, keyJoined = nf.rawTitle + "\n" + nf.rawBody)
+        emitPost(pkg, groupKey, labelApp, title, text, now, trackGroup = !isSummary && groupKey.isNotEmpty(), rawTitle = nf.rawTitle, rawBody = nf.rawBody, sbnKey = sbnKey, sbnPostTime = sbnPostTime, isSummary = isSummary, keyJoined = nf.rawTitle + "\n" + nf.rawBody)
     }
 
     private fun notifIdHash(sbnKey: String, postTime: Long): String {
