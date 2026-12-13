@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `clearCredentialCoreSync` kini mengembalikan hasil commit: Setup menilai, mencoba sekali lagi di gelombang 2, dan memberi tahu owner bila inti kredensial belum bisa dipastikan terhapus dari cakram (#2366).
+
 - Jalur adopsi upgrade kini menghapus kunci era volatile dan menilai commit-nya SEBELUM menukar store resmi: commit gagal meninggalkan `MemoryPrefs` beserta daftar penghapusannya untuk percobaan berikut, sehingga rahasia yang dihapus saat volatile tak lagi bangkit dari cakram pada SUCCESS berikutnya (#2365).
 
 - Gagal baca SMS/panggilan tak lagi dilaporkan sebagai 0 aktivitas/Aman: `/alertness` menandai skor sebagian dan vonis "tak bisa dinilai penuh", `/weekly` menampilkan "?" untuk sumber yang gagal dibaca (#2364).

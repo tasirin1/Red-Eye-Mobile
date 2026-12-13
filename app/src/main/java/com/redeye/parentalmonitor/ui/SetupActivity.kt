@@ -909,7 +909,11 @@ class SetupActivity : AppCompatActivity() {
             // sebelum panggilan jaringan di bawah yang bisa
             // menggantung lama — mati proses di antaranya tak
             // lagi menyisakan keadaan campuran.
-            try { prefs.clearCredentialCoreSync() } catch (_: Exception) { }
+            // Hasil dinilai (issue #2366): gagal commit
+            // dicoba sekali lagi di gelombang 2 dan
+            // diberitahukan ke owner, bukan diasumsikan
+            // terhapus tahan mati-proses.
+            var coreCleared = try { prefs.clearCredentialCoreSync() } catch (_: Exception) { false }
             kabarKanalLama(oldToken, oldChat, "⚠️ Kredensial perangkat dihapus dari layar Setup di perangkat ini. Bot ini tidak lagi memantau perangkat.")
             if (oldOwner != 0L && oldToken.isNotEmpty()) {
                 try {
@@ -945,6 +949,9 @@ class SetupActivity : AppCompatActivity() {
             var pinCleared = false
             val gelombang2Jalan = configMutex.withLock {
                 if (saveSeq.get() != myClear) return@withLock false
+                if (!coreCleared) {
+                    coreCleared = try { prefs.clearCredentialCoreSync() } catch (_: Exception) { false }
+                }
                 try { prefs.setCredentialError("", 0L) } catch (_: Exception) { }
                 // Satu tulisan commit terkunci, bukan empat
                 // setter apply() (issue #1968): kelas
@@ -1028,6 +1035,7 @@ class SetupActivity : AppCompatActivity() {
                 loadedCameraInterval = 1
                 val messageRes = when {
                     storageReset -> R.string.setup_storage_recovered
+                    !coreCleared -> R.string.setup_clear_core_failed
                     !queueCleared -> R.string.setup_clear_queue_failed
                     !pinCleared -> R.string.setup_clear_pin_failed
                     wasVolatile -> R.string.setup_storage_reset_failed

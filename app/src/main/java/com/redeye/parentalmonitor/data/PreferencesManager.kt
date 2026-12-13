@@ -976,8 +976,8 @@ class PreferencesManager(context: Context) {
     // kredensial "terhapus" sesudah restart paksa. Satu
     // editor + commit() menutup kedua jendela; generasi
     // kredensial naik sekali, seperti saveCredentials.
-    fun clearCredentialCoreSync() {
-        try {
+    fun clearCredentialCoreSync(): Boolean {
+        return try {
             synchronized(credentialLock) {
                 val editor = sharedPreferences.edit()
                     .putString(KEY_BOT_TOKEN, "")
@@ -1022,9 +1022,14 @@ class PreferencesManager(context: Context) {
                 // terserialkan dengan ensureOwnerPairCode
                 // (issue #1951): kunci pasangan diambil di
                 // dalam kunci kredensial di semua situs.
+                // Hasil commit dikembalikan (issue #2366):
+                // dulu dibuang + pengecualian ditelan,
+                // jadi penghapusan yang gagal tercakram
+                // tak terdeteksi pemanggil Setup.
                 synchronized(pairCodeLock) { editor.commit() }
             }
         } catch (_: Exception) {
+            false
         }
     }
 
