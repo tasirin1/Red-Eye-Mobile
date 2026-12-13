@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Migrasi format warisan jeda foto kini dijepit ke maksimum 8 jam: nilai prefs rusak di bawah ambang wall tak lagi menghasilkan jeda puluhan tahun; dikunci uji `PhotoPauseTest` (#2349).
+
 - Delapan belas situs `Log.e/w` ber-throwable mentah di repository SMS/panggilan, `MainActivity`, dan `ContentQuery` kini meredaksi pesan + jejak lewat `Redact.token` (pola #2310) (#2348).
 
 - Penahan negatif peta SIM kini mencakup daftar langganan null/melempar dan cache basi yang rebuild-nya gagal: laporan panggilan banyak baris tak lagi mengulang IPC `SubscriptionManager` yang sama per baris saat telephony belum siap (#2347).

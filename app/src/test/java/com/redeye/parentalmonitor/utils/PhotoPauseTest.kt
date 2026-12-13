@@ -29,6 +29,16 @@ class PhotoPauseTest {
     }
 
     @Test
+    fun formatWarisanRusakDijepitMaksimum() {
+        // #2349: nilai rusak mendekati ambang wall
+        // dengan elapsed kecil tak boleh jadi jeda
+        // puluhan tahun.
+        val hasil = PhotoPause.effectiveUntil(999_999_999_999L, 0L, wall, 3000L)
+        assertEquals(1_700_028_800_000L, hasil.first)
+        assertEquals(1_700_028_800_000L, hasil.second)
+    }
+
+    @Test
     fun formatWarisanLewatJadiNol() {
         val hasil = PhotoPause.effectiveUntil(2000L, 0L, wall, 3000L)
         assertEquals(0L, hasil.first)

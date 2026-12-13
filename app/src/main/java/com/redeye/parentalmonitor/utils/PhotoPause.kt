@@ -19,7 +19,11 @@ object PhotoPause {
         if (stored <= 0L) return 0L to null
         if (stored < WALL_FORMAT_MIN) {
             val remaining = stored - nowElapsed
-            val migrated = if (remaining > 0L) nowWall + remaining else 0L
+            // Jepit sisa migrasi ke jeda sah maksimum
+            // (issue #2349): nilai tersimpan rusak di
+            // bawah ambang wall dulu menghasilkan jeda
+            // puluhan tahun yang ditulis kembali.
+            val migrated = if (remaining > 0L) nowWall + remaining.coerceAtMost(MAX_PAUSE_MS) else 0L
             return migrated to migrated
         }
         // Jangkar monoton (issue #939): sisa jeda dihitung
