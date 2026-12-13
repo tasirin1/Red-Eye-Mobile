@@ -13291,7 +13291,7 @@ class MonitoringService : Service() {
                 }
             )
         } catch (e: Exception) {
-            finishCaptureAttempt(wd)
+            finishCaptureAttempt(attempt, wd)
             android.util.Log.e("MonitoringService", "✗ Error in captureAndSendPhoto: ${redactToken(e.message)}")
             val policyBlocked = ReportFormat.isCameraPolicyError(e.message)
             if (policyBlocked) autoPausePhotosOnPolicyBlock()
@@ -13351,7 +13351,7 @@ class MonitoringService : Service() {
             return
         }
         if (!photoFile.exists() || photoFile.length() == 0L) {
-            finishCaptureAttempt(wd)
+            finishCaptureAttempt(attempt, wd)
             deleteQuietly(photoFile)
             if (reportResult) {
                 serviceScope.launch {
@@ -13364,7 +13364,7 @@ class MonitoringService : Service() {
         val photoLumaNow = analisisFoto.first
         val photoHashNow = analisisFoto.second
         if (photoLumaNow < 12) {
-            finishCaptureAttempt(wd)
+            finishCaptureAttempt(attempt, wd)
             deleteQuietly(photoFile)
             if (reportResult) {
                 serviceScope.launch {
@@ -13414,7 +13414,7 @@ class MonitoringService : Service() {
         val dupBaseline = PhotoFingerprint.isDuplicateFingerprint(photoHashNow, prevPhotoHash)
         val dupHeld = heldHashes.any { PhotoFingerprint.isDuplicateFingerprint(photoHashNow, it) }
         if (dupBaseline || dupHeld) {
-            finishCaptureAttempt(wd)
+            finishCaptureAttempt(attempt, wd)
             deleteQuietly(photoFile)
             if (reportResult) {
                 serviceScope.launch {
@@ -13423,14 +13423,14 @@ class MonitoringService : Service() {
             }
             return
         }
-        finishCaptureAttempt(wd)
+        finishCaptureAttempt(attempt, wd)
         markMediaActive(photoFile)
         sendCapturedPhoto(photoFile, reportResult, photoHashNow, analisisFoto.third, try { cameraService.lastLensFacing } catch (_: Exception) { -1 }, try { selectedLensFacing() } catch (_: Exception) { -1 }, chatTujuan, refotoTarget)
     }
 
     private fun handleCaptureError(exception: Exception, attempt: Int, wd: Job, reportResult: Boolean) {
         if (cameraAttempt.get() != attempt) return
-        finishCaptureAttempt(wd)
+        finishCaptureAttempt(attempt, wd)
         android.util.Log.e("MonitoringService", "✗ Camera capture failed: ${redactToken(exception.message)}")
         val policyBlocked = ReportFormat.isCameraPolicyError(exception.message) || isCameraDisabledByPolicy()
         if (policyBlocked) autoPausePhotosOnPolicyBlock()
@@ -13595,9 +13595,16 @@ class MonitoringService : Service() {
         }
     }
 
-    private fun finishCaptureAttempt(wd: Job) {
-        cameraAttempt.incrementAndGet()
-        cameraBusy.set(false)
+    private fun finishCaptureAttempt(attempt: Int, wd: Job) {
+        // Hanya pemilik attempt yang boleh melepas busy
+        // (issue #2318): penyelesaian terlambat jepretan
+        // lama sesudah watchdog mereset dan jepretan baru
+        // mulai dulu menghapus busy jepretan baru dan
+        // menaikkan attempt sehingga callback barunya
+        // dinilai basi dan fotonya dihapus.
+        if (cameraAttempt.compareAndSet(attempt, attempt + 1)) {
+            cameraBusy.compareAndSet(true, false)
+        }
         try {
             wd.cancel()
         } catch (_: Exception) {

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `finishCaptureAttempt` kini berpenjaga attempt (CAS `cameraAttempt` + CAS `cameraBusy`): penyelesaian terlambat jepretan lama sesudah watchdog 45 detik mereset dan jepretan baru mulai tak lagi menghapus busy jepretan baru dan menaikkan attempt sehingga callback barunya dinilai basi dan fotonya dihapus senyap (#2318).
+
 - `teardownJobs()` tak lagi mereset paksa flag sibuk (kamera/shot/SMS/dering/rekam/flush media/sinkron awal) dan penghitung attempt dinaikkan alih-alih dinolkan: job hanya di-cancel asinkron, jadi reset paksa mengizinkan operasi pengganti masuk lalu `finally` pemilik lama menghapus flag milik pengganti sehingga operasi ketiga ikut masuk — kini pemilik lama melepas flag-nya sendiri dan callback lama terbatalkan oleh attempt baru (#2317).
 
 - Gagal baca provider SMS/panggilan tak lagi dibaca sebagai "kosong": cek begadang tak menandai hari selesai bila salah satu sumber gagal dibaca (dicoba lagi siklus berikutnya dalam jendela 05–11), dan digest harian terjadwal gugur tanpa memajukan cap tanggal bila sumbernya gagal — versi manual tetap terkirim dengan penanda `?` pada sumber yang gagal, bukan angka 0 yang menyesatkan (#2316).
