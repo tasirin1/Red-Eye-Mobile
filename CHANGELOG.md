@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- `onDestroy` kini juga menyalurkan kabar gugur kategori antrean (`flushQueueDropNotice`), bukan hanya kategori pesan (#2335).
+
 - Potret kontak kini ber-cache negatif 10 menit dan query penuhnya berjalan di luar kunci: izin kontak yang dicabut tak lagi membuat setiap penilaian mengulang query penuh yang gagal, dan buku kontak besar tak menahan kunci invalidasi selama query (#2334).
 
 - Snapshot izin awal kini hanya maju sesudah inventaris izin terkirim/terantre (doktrin #808): inventaris yang terbuang pra-login tak lagi hilang permanen (#2333).

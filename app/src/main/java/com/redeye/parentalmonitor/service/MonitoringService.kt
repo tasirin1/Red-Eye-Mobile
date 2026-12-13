@@ -13269,6 +13269,13 @@ class MonitoringService : Service() {
             flushMsgDropNotice()
         } catch (_: Exception) {
         }
+        // Pasangan flush di atas (issue #2335): kabar
+        // gugur kategori antrean juga disalurkan sebelum
+        // layanan hancur, bukan hanya kategori pesan.
+        try {
+            flushQueueDropNotice()
+        } catch (_: Exception) {
+        }
         try {
             messageQueue.flushSync()
         } catch (_: Exception) {
