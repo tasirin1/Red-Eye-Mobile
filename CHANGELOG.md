@@ -1,5 +1,7 @@
 ## [Unreleased]
 
+## [1.6.728] - 2026-12-13
+
 ### Fixed
 
 - Redaksi PIN berlabel kini menutup pemisah label-digit sampai 16 aksara non-alfanumerik (JSON pretty-print) dan bentuk label `pin code`/`pincode`/`access pin`: PIN plaintext 6–12 digit pada bentuk itu tak lagi lolos, deret tak berlabel/epoch dan deret di luar 6–12 digit tetap utuh; dikunci uji `RedactTest` (#2391).
