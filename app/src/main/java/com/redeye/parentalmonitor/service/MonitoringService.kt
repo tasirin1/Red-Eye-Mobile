@@ -16532,10 +16532,35 @@ class MonitoringService : Service() {
     private var upayaMirror: LinkedHashMap<String, Int>? = null
     private var tujuanMirror: LinkedHashMap<String, String>? = null
 
+    // Tulis jurnal atomik temp+rename (issue #2319):
+    // writeText langsung memotong berkas tujuan dulu,
+    // kematian proses di tengah tulis memotong jurnal
+    // (entri tujuan hilang -> media ke chat
+    // terkonfigurasi). Pola sama writeReportFile
+    // CrashReporter.
+    private fun tulisJurnalAtomik(berkas: java.io.File, isi: String) {
+        val tmp = java.io.File(berkas.parentFile, berkas.name + ".tmp")
+        tmp.writeText(isi)
+        if (!tmp.renameTo(berkas)) {
+            berkas.writeText(isi)
+            try { tmp.delete() } catch (_: Exception) { }
+        }
+    }
+
     private fun cobaLocked(): LinkedHashSet<String> {
         cobaMirror?.let { return it }
         val j = jurnalUnggahFile()
-        val isi = try { if (j.exists()) j.readLines().filter { it.isNotBlank() } else emptyList() } catch (_: Exception) { emptyList() }
+        // Gagal muat jangan dicache sebagai kosong
+        // (issue #2319): cermin kosong otoritatif membuat
+        // penulisan berikutnya menimpa isi lama hanya
+        // dengan entri baru. Kembalikan himpunan sekali
+        // pakai; tulisCobaLocked no-op selama cermin null
+        // dan muatan dicoba lagi akses berikut.
+        val isi = try {
+            if (j.exists()) j.readLines().filter { it.isNotBlank() } else emptyList()
+        } catch (_: Exception) {
+            return LinkedHashSet()
+        }
         val set = LinkedHashSet(isi)
         cobaMirror = set
         return set
@@ -16545,7 +16570,7 @@ class MonitoringService : Service() {
         val set = cobaMirror ?: return
         try {
             val j = jurnalUnggahFile()
-            if (set.isEmpty()) j.delete() else j.writeText(set.joinToString("\n"))
+            if (set.isEmpty()) j.delete() else tulisJurnalAtomik(j, set.joinToString("\n"))
         } catch (_: Exception) {
         }
     }
@@ -16617,6 +16642,8 @@ class MonitoringService : Service() {
                 }
             }
         } catch (_: Exception) {
+            // Gagal muat: jangan cache kosong (issue #2319).
+            return LinkedHashMap()
         }
         upayaMirror = peta
         return peta
@@ -16626,7 +16653,7 @@ class MonitoringService : Service() {
         val peta = upayaMirror ?: return
         try {
             val j = upayaMediaFile()
-            if (peta.isEmpty()) j.delete() else j.writeText(peta.entries.toList().takeLast(100).joinToString("\n") { "${it.key}|${it.value}" })
+            if (peta.isEmpty()) j.delete() else tulisJurnalAtomik(j, peta.entries.toList().takeLast(100).joinToString("\n") { "${it.key}|${it.value}" })
         } catch (_: Exception) {
         }
     }
@@ -16678,6 +16705,8 @@ class MonitoringService : Service() {
                 }
             }
         } catch (_: Exception) {
+            // Gagal muat: jangan cache kosong (issue #2319).
+            return LinkedHashMap()
         }
         tujuanMirror = peta
         return peta
@@ -16687,7 +16716,7 @@ class MonitoringService : Service() {
         val peta = tujuanMirror ?: return
         try {
             val berkas = tujuanMediaFile()
-            if (peta.isEmpty()) berkas.delete() else berkas.writeText(peta.entries.joinToString("\n") { "${it.key}\t${it.value}" })
+            if (peta.isEmpty()) berkas.delete() else tulisJurnalAtomik(berkas, peta.entries.joinToString("\n") { "${it.key}\t${it.value}" })
         } catch (_: Exception) {
         }
     }
