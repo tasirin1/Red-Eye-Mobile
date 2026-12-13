@@ -1304,6 +1304,11 @@ class SendMessageWorker(
             // (issue #1367): respons gagal yang dibuang tanpa
             // ditutup menahan koneksi di pool bersama.
             closeErrorBody(response)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            // Pembatalan tak boleh jatuh ke antre cadangan
+            // (issue #2345): worker yang dibatalkan tak
+            // mengantre kabar sesudah batal.
+            throw e
         } catch (_: Exception) {
         }
         return try {
