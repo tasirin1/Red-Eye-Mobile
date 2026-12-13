@@ -12089,10 +12089,19 @@ class MonitoringService : Service() {
     // penilaian mengulang query penuh yang gagal.
     @Volatile
     private var knownContactSnapshotFailAt = 0L
+    // Epoch invalidasi kontak (issue #2376): query potret
+    // berjalan di luar kunci (#2334), jadi invalidasi di
+    // tengah muatan dulu ditimpa potret pra-perubahan
+    // bercap segar (stale sampai TTL 6 jam). Pemuat
+    // menangkap epoch sebelum query dan hanya menulis
+    // cache bila epoch tak berubah; pola sama cache
+    // per-nomor di isKnownContact.
+    private val knownContactEpoch = java.util.concurrent.atomic.AtomicLong(0L)
     private var contactObserver: android.database.ContentObserver? = null
     private var packageReceiver: com.redeye.parentalmonitor.receiver.PackageChangeReceiver? = null
 
     private fun invalidateKnownContactCache() {
+        knownContactEpoch.incrementAndGet()
         synchronized(knownContactCache) {
             knownContactCache.clear()
             knownContactCacheAt = System.currentTimeMillis()
@@ -12114,6 +12123,7 @@ class MonitoringService : Service() {
             if (snap != null && System.currentTimeMillis() - knownContactSnapshotAt <= 6 * 60 * 60_000L) return snap
             if (knownContactSnapshotFailAt > 0L && System.currentTimeMillis() - knownContactSnapshotFailAt < 10 * 60_000L) return null
         }
+        val epochMuat = knownContactEpoch.get()
         // Query penuh di LUAR kunci (issue #2334): kontak
         // sangat besar tak lagi menahan kunci yang sama
         // dengan invalidasi/penilaian lain selama query.
@@ -12123,7 +12133,7 @@ class MonitoringService : Service() {
                 val tail9 = HashSet<String>()
                 val uri = android.provider.ContactsContract.CommonDataKinds.Phone.CONTENT_URI
                 val c = contentResolver.query(uri, arrayOf(android.provider.ContactsContract.CommonDataKinds.Phone.NUMBER), null, null, null) ?: run {
-                    knownContactSnapshotFailAt = System.currentTimeMillis()
+                    if (knownContactEpoch.get() == epochMuat) knownContactSnapshotFailAt = System.currentTimeMillis()
                     return null
                 }
                 c.use { cur ->
@@ -12137,13 +12147,20 @@ class MonitoringService : Service() {
                 }
                 full to tail9
             } catch (_: Exception) {
-                knownContactSnapshotFailAt = System.currentTimeMillis()
+                if (knownContactEpoch.get() == epochMuat) knownContactSnapshotFailAt = System.currentTimeMillis()
                 return null
             }
-            synchronized(knownContactSnapshotLock) {
-                knownContactSnapshot = loaded
-                knownContactSnapshotAt = System.currentTimeMillis()
-                knownContactSnapshotFailAt = 0L
+            // Hanya cache bila tak ada invalidasi selama
+            // query (issue #2376); hasil tetap dipakai
+            // penilaian ini, penilaian berikut memuat ulang.
+            if (knownContactEpoch.get() == epochMuat) {
+                synchronized(knownContactSnapshotLock) {
+                    if (knownContactEpoch.get() == epochMuat) {
+                        knownContactSnapshot = loaded
+                        knownContactSnapshotAt = System.currentTimeMillis()
+                        knownContactSnapshotFailAt = 0L
+                    }
+                }
             }
             return loaded
         }
@@ -12202,6 +12219,7 @@ class MonitoringService : Service() {
         // penilaian berikutnya selama masa berlakunya,
         // tanpa plafon 2000 baris per nomor. Bila potret
         // gagal dimuat, jalur query lama yang menjawab.
+        val epochNilai = knownContactEpoch.get()
         val snap = contactSnapshotOrNull()
         val result = if (snap != null) {
             digits in snap.first || (digits.length >= 9 && digits.takeLast(9) in snap.second)
@@ -12221,7 +12239,9 @@ class MonitoringService : Service() {
                     evict--
                 }
             }
-            knownContactCache[digits] = result
+            // Jangan cache hasil pra-invalidasi (issue
+            // #2376): kontak berubah selama penilaian.
+            if (knownContactEpoch.get() == epochNilai) knownContactCache[digits] = result
         }
         return result
     }

@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Cache kontak kini ber-epoch invalidasi: muatan potret/per-nomor yang berjalan saat kontak berubah tak lagi menulis hasil pra-perubahan bercap segar (stale sampai 6 jam) — penilaian berikut memuat ulang (#2376).
+
 - Pencarian kontak 7–8 digit kini cocok lewat ekor nomor persis (jalur pencarian saja, label kontak-dikenal tetap ketat): `/contacts <7 digit terakhir>` tak lagi selalu kosong; dikunci uji `PhoneNumbersTest` (#2375).
 
 - `/appwatch tambah|hapus` kini membatasi 10 token unik per perintah seperti `/watch` (kelebihannya dilaporkan, bukan diproses serial di `commandLock`); dikunci uji `AppWatchTest` (#2374).
