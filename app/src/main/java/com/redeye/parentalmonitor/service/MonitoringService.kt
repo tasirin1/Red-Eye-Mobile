@@ -12299,8 +12299,13 @@ class MonitoringService : Service() {
         try {
             val now = System.currentTimeMillis()
             val since = now - 24 * 60 * 60_000L
-            val sms = try { smsRepository.getRecentSmsSince(since, 201) } catch (_: Exception) { emptyList() }
-            val calls = try { callLogRepository.getCallsSince(since, 201) } catch (_: Exception) { emptyList() }
+            // Gagal baca bukan 0 aktivitas (issue #2364,
+            // pola #2316): provider/izin yang melempar dulu
+            // jadi daftar kosong dan skor 0 = vonis Aman.
+            var smsGagal = false
+            var callsGagal = false
+            val sms = try { smsRepository.getRecentSmsSince(since, 201) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { smsGagal = true; emptyList() }
+            val calls = try { callLogRepository.getCallsSince(since, 201) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { callsGagal = true; emptyList() }
             val watch = watchList()
             val watchNums = watchNumbers()
             var hits = 0
@@ -12372,13 +12377,16 @@ class MonitoringService : Service() {
             } catch (_: Exception) {
             }
             score = score.coerceIn(0, 100)
+            val dataTakLengkap = smsGagal || callsGagal
             val verdict = when {
                 score >= 51 -> "🔴 Cek sekarang"
                 score >= 21 -> "🟡 Pantau"
+                dataTakLengkap -> "⚠️ Tak bisa dinilai penuh"
                 else -> "🟢 Aman"
             }
             sendToTelegram(buildString {
-                appendLine("🛡️ <b>Waspada: $score/100 — $verdict</b>")
+                appendLine("🛡️ <b>Waspada: $score${if (dataTakLengkap) "+" else ""}/100 — $verdict</b>")
+                if (dataTakLengkap) appendLine("⚠️ ${listOfNotNull(if (smsGagal) "SMS" else null, if (callsGagal) "panggilan" else null).joinToString(" & ")} gagal dibaca (izin/provider) — angka di bawah sebagian, bukan 0 aktivitas.")
                 appendLine("Watch hit 24 jam: $hits")
                 appendLine("Nomor baru: ${unknown.size}")
                 appendLine("Begadang (23–05): $nights$locNote")
@@ -12482,8 +12490,11 @@ class MonitoringService : Service() {
         try {
             val now = System.currentTimeMillis()
             val since = now - 7 * 24 * 60 * 60_000L
-            val sms = try { smsRepository.getRecentSmsSince(since, 201) } catch (_: Exception) { emptyList() }
-            val calls = try { callLogRepository.getCallsSince(since, 201) } catch (_: Exception) { emptyList() }
+            // Gagal baca bukan 0 (issue #2364, pola #2316).
+            var smsGagal = false
+            var callsGagal = false
+            val sms = try { smsRepository.getRecentSmsSince(since, 201) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { smsGagal = true; emptyList() }
+            val calls = try { callLogRepository.getCallsSince(since, 201) } catch (e: kotlinx.coroutines.CancellationException) { throw e } catch (_: Exception) { callsGagal = true; emptyList() }
             val capped = sms.size > 200 || calls.size > 200
             val freq = HashMap<String, Int>()
             val hours = IntArray(24)
@@ -12521,7 +12532,8 @@ class MonitoringService : Service() {
             val busy = hours.indices.maxByOrNull { hours[it] } ?: -1
             sendToTelegram(buildString {
                 appendLine("📊 <b>Laporan 7 hari</b>")
-                appendLine("SMS: ${if (sms.size > 200) "200+" else "${sms.size}"}, Panggilan: ${if (calls.size > 200) "200+" else "${calls.size}"}")
+                appendLine("SMS: ${if (smsGagal) "?" else if (sms.size > 200) "200+" else "${sms.size}"}, Panggilan: ${if (callsGagal) "?" else if (calls.size > 200) "200+" else "${calls.size}"}")
+                if (smsGagal || callsGagal) appendLine("⚠️ ${listOfNotNull(if (smsGagal) "SMS" else null, if (callsGagal) "panggilan" else null).joinToString(" & ")} gagal dibaca (izin/provider) — statistik di bawah sebagian.")
                 if (top.isEmpty()) appendLine("Kontak teratas: -") else appendLine("Teratas: " + top.joinToString(", ") { it.key + " (${it.value}x)" })
                 if (busy >= 0 && hours[busy] > 0) appendLine("Jam tersibuk: ${busy}:00 (${hours[busy]} aktivitas)")
                 appendLine("Aktif 00–23: " + Sparkline.render(hours))

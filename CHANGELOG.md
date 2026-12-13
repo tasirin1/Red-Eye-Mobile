@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Gagal baca SMS/panggilan tak lagi dilaporkan sebagai 0 aktivitas/Aman: `/alertness` menandai skor sebagian dan vonis "tak bisa dinilai penuh", `/weekly` menampilkan "?" untuk sumber yang gagal dibaca (#2364).
+
 - Pemicu SMS/panggilan langsung tak lagi hilang bila kunci data dipegang siklus berkala: hasil cek kini membedakan kunci-sibuk dari tak-ada-data, dan pemicu menunggu-mencoba lagi (plafon ±10 menit) alih-alih membuang pemicu sambil mencap throttle (#2363).
 
 - Anggaran percobaan media tak lagi terbakar oleh KEPT yang bukan percobaan unggah: pintu flush audio/video/foto dan cabang KEPT kini memeriksa pra-login, rate-limit global, dan kredensial kosong lalu berhenti tanpa menambah upaya — berkas tertahan sesudah `/logout` tak lagi terhapus sesudah ±20 siklus tanpa pernah diunggah (#2362).
