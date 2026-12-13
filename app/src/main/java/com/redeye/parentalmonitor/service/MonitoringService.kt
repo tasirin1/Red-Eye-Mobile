@@ -14598,8 +14598,14 @@ class MonitoringService : Service() {
             val stored = try { preferencesManager.permSnapshot } catch (_: Exception) { -1 }
             val cur = PermReport.mask(raw, notifEnabled, stored)
             if (!PermReport.hasCurrentLayout(stored)) {
-                try { preferencesManager.setPermSnapshotSync(cur) } catch (_: Exception) { }
-                sendToTelegram(PermReport.inventoryText(raw, notifEnabled, permLabels))
+                // Doktrin #808 juga di cabang inventaris
+                // awal (issue #2333): snapshot hanya maju
+                // sesudah inventaris terkirim/terantre,
+                // bukan sebelumnya — inventaris yang
+                // terbuang pra-login tak hilang permanen.
+                if (sendToTelegramStatus(PermReport.inventoryText(raw, notifEnabled, permLabels)) != SendStatus.DROPPED) {
+                    try { preferencesManager.setPermSnapshotSync(cur) } catch (_: Exception) { }
+                }
                 return
             }
             val lost = ArrayList<String>()

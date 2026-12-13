@@ -2,6 +2,8 @@
 
 ### Fixed
 
+- Snapshot izin awal kini hanya maju sesudah inventaris izin terkirim/terantre (doktrin #808): inventaris yang terbuang pra-login tak lagi hilang permanen (#2333).
+
 - Bacaan prefs awal `statusReportText` kini berpenjaga: getter yang melempar tak lagi menggugurkan seluruh laporan status sebelum jaring pengaman rakitan berjalan (#2332).
 
 - `CancellationException` tak lagi ditelan `answerCallback`, `clearChatCommands`, dan `deleteIncomingMessage`: pembatalan coroutine kini merambat sebagaimana mestinya, bukan tertutup `catch (Exception)` umum (#2331).
